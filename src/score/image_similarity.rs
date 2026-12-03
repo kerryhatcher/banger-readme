@@ -9,10 +9,7 @@ pub struct ImageSimilarityResult {
     pub checks: Vec<super::content::Check>,
 }
 
-pub fn analyze(
-    structure: &ReadmeStructure,
-    repo_dir: Option<&Path>,
-) -> ImageSimilarityResult {
+pub fn analyze(structure: &ReadmeStructure, repo_dir: Option<&Path>) -> ImageSimilarityResult {
     use super::content::Check;
     let mut checks = Vec::new();
     let mut score: f64 = 0.0;
@@ -71,7 +68,10 @@ pub fn analyze(
 
 /// Find dark/light mode image pairs from the README.
 /// Returns (dark_path, light_path) if both exist.
-fn find_mode_pair(structure: &ReadmeStructure, dir: &Path) -> (Option<std::path::PathBuf>, Option<std::path::PathBuf>) {
+fn find_mode_pair(
+    structure: &ReadmeStructure,
+    dir: &Path,
+) -> (Option<std::path::PathBuf>, Option<std::path::PathBuf>) {
     let raw = &structure.raw;
 
     // Look for <picture> with dark/light source media
@@ -80,11 +80,19 @@ fn find_mode_pair(structure: &ReadmeStructure, dir: &Path) -> (Option<std::path:
 
     let dark_path = dark_src.and_then(|p| {
         let full = dir.join(&p);
-        if full.exists() { Some(full) } else { None }
+        if full.exists() {
+            Some(full)
+        } else {
+            None
+        }
     });
     let light_path = light_src.and_then(|p| {
         let full = dir.join(&p);
-        if full.exists() { Some(full) } else { None }
+        if full.exists() {
+            Some(full)
+        } else {
+            None
+        }
     });
 
     if dark_path.is_some() && light_path.is_some() {
@@ -93,20 +101,34 @@ fn find_mode_pair(structure: &ReadmeStructure, dir: &Path) -> (Option<std::path:
 
     // Fall back: look for files with "dark" and "light" in their names
     let image_paths = super::image_heuristics::extract_local_image_paths(raw);
-    let dark = image_paths.iter().find(|p| {
-        let lower = p.to_lowercase();
-        lower.contains("dark") || lower.contains("_d.") || lower.contains("-d.")
-    }).and_then(|p| {
-        let full = dir.join(p);
-        if full.exists() { Some(full) } else { None }
-    });
-    let light = image_paths.iter().find(|p| {
-        let lower = p.to_lowercase();
-        lower.contains("light") || lower.contains("_l.") || lower.contains("-l.")
-    }).and_then(|p| {
-        let full = dir.join(p);
-        if full.exists() { Some(full) } else { None }
-    });
+    let dark = image_paths
+        .iter()
+        .find(|p| {
+            let lower = p.to_lowercase();
+            lower.contains("dark") || lower.contains("_d.") || lower.contains("-d.")
+        })
+        .and_then(|p| {
+            let full = dir.join(p);
+            if full.exists() {
+                Some(full)
+            } else {
+                None
+            }
+        });
+    let light = image_paths
+        .iter()
+        .find(|p| {
+            let lower = p.to_lowercase();
+            lower.contains("light") || lower.contains("_l.") || lower.contains("-l.")
+        })
+        .and_then(|p| {
+            let full = dir.join(p);
+            if full.exists() {
+                Some(full)
+            } else {
+                None
+            }
+        });
 
     (dark, light)
 }
@@ -126,8 +148,16 @@ fn extract_picture_source(raw: &str, mode: &str) -> Option<String> {
 /// Check if dark and light mode images are actually different using SSIM.
 fn check_mode_distinctiveness(dark: &Path, light: &Path) -> bool {
     // For SVG files, compare the text content directly
-    let dark_ext = dark.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-    let light_ext = light.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    let dark_ext = dark
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let light_ext = light
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
 
     if dark_ext == "svg" && light_ext == "svg" {
         return check_svg_distinctiveness(dark, light);
@@ -149,7 +179,8 @@ fn check_svg_distinctiveness(dark: &Path, light: &Path) -> bool {
     };
 
     // Extract color-related attributes and compare
-    let color_re = regex::Regex::new(r#"(?:fill|stroke|stop-color|color)\s*=\s*["']([^"']+)["']"#).unwrap();
+    let color_re =
+        regex::Regex::new(r#"(?:fill|stroke|stop-color|color)\s*=\s*["']([^"']+)["']"#).unwrap();
 
     let dark_colors: Vec<String> = color_re
         .captures_iter(&dark_content)
@@ -244,10 +275,7 @@ fn is_placeholder(path: &Path) -> bool {
     // Sample the first pixel
     let first = &pixels[..4];
     // Check if >95% of pixels match the first pixel
-    let matching = pixels
-        .chunks(4)
-        .filter(|p| *p == first)
-        .count();
+    let matching = pixels.chunks(4).filter(|p| *p == first).count();
     let total = pixels.len() / 4;
 
     (matching as f64 / total as f64) > 0.95

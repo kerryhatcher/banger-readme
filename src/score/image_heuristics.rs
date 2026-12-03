@@ -40,7 +40,7 @@ pub fn analyze(structure: &ReadmeStructure, repo_dir: Option<&Path>) -> ImageHeu
 
     // ── 1. Logo Dimensions (2 pts) ────────────────────────────────────────
     let logo_path = find_logo(&image_paths, dir);
-    let logo_ok = logo_path.as_ref().map_or(false, |p| check_logo_dimensions(p));
+    let logo_ok = logo_path.as_ref().is_some_and(|p| check_logo_dimensions(p));
 
     checks.push(Check {
         name: "Logo dimensions (≥128×128)",
@@ -53,7 +53,7 @@ pub fn analyze(structure: &ReadmeStructure, repo_dir: Option<&Path>) -> ImageHeu
 
     // ── 2. Banner Width (1 pt) ────────────────────────────────────────────
     let banner_path = find_banner(&image_paths, dir);
-    let banner_ok = banner_path.as_ref().map_or(false, |p| check_banner_width(p));
+    let banner_ok = banner_path.as_ref().is_some_and(|p| check_banner_width(p));
 
     checks.push(Check {
         name: "Banner width (≥1200px)",
@@ -121,7 +121,7 @@ pub fn extract_local_image_paths(raw: &str) -> Vec<String> {
 }
 
 /// Find the logo image (first image, or one with "logo" in the name).
-fn find_logo<'a>(paths: &'a [String], dir: &Path) -> Option<std::path::PathBuf> {
+fn find_logo(paths: &[String], dir: &Path) -> Option<std::path::PathBuf> {
     // Prefer images with "logo" in the filename
     for path in paths {
         let lower = path.to_lowercase();
@@ -143,7 +143,7 @@ fn find_logo<'a>(paths: &'a [String], dir: &Path) -> Option<std::path::PathBuf> 
 }
 
 /// Find the banner image (wide image, or one with "header" or "banner" in the name).
-fn find_banner<'a>(paths: &'a [String], dir: &Path) -> Option<std::path::PathBuf> {
+fn find_banner(paths: &[String], dir: &Path) -> Option<std::path::PathBuf> {
     for path in paths {
         let lower = path.to_lowercase();
         if lower.contains("header") || lower.contains("banner") || lower.contains("hero") {

@@ -94,7 +94,9 @@ fn main() -> Result<()> {
             links,
             multi_lang,
         } => {
-            cmd_score(&target, json, check, threshold, no_hygiene, deep, links, multi_lang)?;
+            cmd_score(
+                &target, json, check, threshold, no_hygiene, deep, links, multi_lang,
+            )?;
         }
     }
 
@@ -154,6 +156,7 @@ fn cmd_install(pi_only: bool, claude_only: bool) -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn cmd_score(
     target: &str,
     json: bool,
@@ -198,7 +201,8 @@ fn cmd_score(
         }
     };
 
-    let report = score::engine::score_readme(&raw, repo_dir.map(|p| p as &Path), deep, links, multi_lang);
+    let report =
+        score::engine::score_readme(&raw, repo_dir.map(|p| p as &Path), deep, links, multi_lang);
 
     if json {
         report.print_json();
