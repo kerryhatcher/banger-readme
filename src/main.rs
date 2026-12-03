@@ -21,7 +21,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Bootstrap the rmb skill into your coding agents (Pi and Claude Code).
+    /// Bootstrap the rmb skill (and Pi extension) into your coding agents.
     ///
     /// Fetches the bundled banger-readme plugin and installs it so your agents
     /// can use rmb's README skill. Installs to both agents by default.
@@ -94,7 +94,9 @@ fn main() -> Result<()> {
             links,
             multi_lang,
         } => {
-            cmd_score(&target, json, check, threshold, no_hygiene, deep, links, multi_lang)?;
+            cmd_score(
+                &target, json, check, threshold, no_hygiene, deep, links, multi_lang,
+            )?;
         }
     }
 
@@ -136,35 +138,25 @@ fn cmd_install(pi_only: bool, claude_only: bool) -> Result<()> {
     let repo = git2::Repository::open(temp.path()).ok();
     let commit_sha = repo.as_ref().and_then(|r| git::head_sha(r).ok());
 
-    match &plugin {
-        plugin::PluginType::PiSkill(_) if claude_only => {
-            println!(
-                "{} Skipping Pi skill (--claude-only specified)",
-                "⚠".yellow()
-            );
-        }
-        plugin::PluginType::ClaudePlugin(_) if pi_only => {
-            println!(
-                "{} Skipping Claude Code plugin (--pi-only specified)",
-                "⚠".yellow()
-            );
-        }
-        _ => {
-            install::install_from_dir(
-                &plugin_dir,
-                &plugin,
-                &paths,
-                Some(SELF_INSTALL_REPO),
-                commit_sha.as_deref(),
-            )?;
-        }
-    }
+    let install_pi = !claude_only;
+    let install_claude = !pi_only;
+
+    install::install_from_dir(
+        &plugin_dir,
+        &plugin,
+        &paths,
+        Some(SELF_INSTALL_REPO),
+        commit_sha.as_deref(),
+        install_pi,
+        install_claude,
+    )?;
 
     println!("\n{} Done!", "🎉".green().bold());
 
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn cmd_score(
     target: &str,
     json: bool,
@@ -209,7 +201,8 @@ fn cmd_score(
         }
     };
 
-    let report = score::engine::score_readme(&raw, repo_dir.map(|p| p as &Path), deep, links, multi_lang);
+    let report =
+        score::engine::score_readme(&raw, repo_dir.map(|p| p as &Path), deep, links, multi_lang);
 
     if json {
         report.print_json();
