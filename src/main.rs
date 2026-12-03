@@ -289,3 +289,40 @@ fn cmd_score(args: &ScoreArgs) -> Result<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cli_parses_install_target_flags() {
+        let default_cli = Cli::try_parse_from(["rmb", "install"]).unwrap();
+        assert!(matches!(
+            default_cli.command,
+            Commands::Install {
+                pi_only: false,
+                claude_only: false,
+                antigravity_only: false,
+                codex_only: false,
+                all: false,
+            }
+        ));
+
+        let codex_cli = Cli::try_parse_from(["rmb", "install", "--codex-only"]).unwrap();
+        assert!(matches!(
+            codex_cli.command,
+            Commands::Install {
+                codex_only: true,
+                ..
+            }
+        ));
+
+        let all_cli = Cli::try_parse_from(["rmb", "install", "--all"]).unwrap();
+        assert!(matches!(
+            all_cli.command,
+            Commands::Install { all: true, .. }
+        ));
+
+        assert!(Cli::try_parse_from(["rmb", "install", "--all", "--codex-only"]).is_err());
+    }
+}

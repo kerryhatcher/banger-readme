@@ -186,4 +186,36 @@ mod tests {
         assert!(!detected.claude);
         assert!(!detected.antigravity);
     }
+
+    #[test]
+    fn detect_installed_includes_claude_and_detect_methods() {
+        let home = tempdir().unwrap();
+        std::fs::create_dir_all(home.path().join(".claude")).unwrap();
+        let paths = InstallPaths::from_home(home.path(), None);
+        let detected = paths.detect_installed_with(|_| false);
+        assert_eq!(detected.names(), vec!["Claude Code"]);
+
+        // Exercise real detect() / detect_installed() / binary_on_path()
+        let real_paths = InstallPaths::detect();
+        let _ = real_paths.detect_installed();
+        assert!(!binary_on_path("rmb-definitely-nonexistent-binary-xyz"));
+    }
+
+    #[test]
+    fn is_executable_file_distinguishes_files_and_permissions() {
+        let dir = tempdir().unwrap();
+        assert!(!is_executable_file(dir.path()));
+        assert!(!is_executable_file(&dir.path().join("missing")));
+
+        let file = dir.path().join("tool");
+        std::fs::write(&file, "#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+            assert!(!is_executable_file(&file));
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+            assert!(is_executable_file(&file));
+        }
+    }
 }

@@ -708,6 +708,51 @@ mod tests {
         assert_eq!(
             InstallTargets::resolve(
                 InstallTargetFlags {
+                    pi_only: true,
+                    ..Default::default()
+                },
+                detected
+            ),
+            InstallTargets {
+                pi: true,
+                claude: false,
+                antigravity: false,
+                codex: false,
+            }
+        );
+        assert_eq!(
+            InstallTargets::resolve(
+                InstallTargetFlags {
+                    claude_only: true,
+                    ..Default::default()
+                },
+                detected
+            ),
+            InstallTargets {
+                pi: false,
+                claude: true,
+                antigravity: false,
+                codex: false,
+            }
+        );
+        assert_eq!(
+            InstallTargets::resolve(
+                InstallTargetFlags {
+                    antigravity_only: true,
+                    ..Default::default()
+                },
+                detected
+            ),
+            InstallTargets {
+                pi: false,
+                claude: false,
+                antigravity: true,
+                codex: false,
+            }
+        );
+        assert_eq!(
+            InstallTargets::resolve(
+                InstallTargetFlags {
                     codex_only: true,
                     ..Default::default()
                 },
@@ -720,6 +765,14 @@ mod tests {
                 codex: true,
             }
         );
+        assert!(InstallTargets::all().any());
+        assert!(!InstallTargets {
+            pi: false,
+            claude: false,
+            antigravity: false,
+            codex: false,
+        }
+        .any());
     }
 
     #[test]
@@ -966,5 +1019,63 @@ mod tests {
         let installed = paths.pi_skills.join("banger-readme");
         assert!(installed.join("SKILL.md").exists());
         assert!(!installed.join("stale.md").exists());
+    }
+
+    #[test]
+    fn codex_install_supports_root_skill_and_errors_when_missing() {
+        let root = tempdir().unwrap();
+        let home = tempdir().unwrap();
+        let paths = test_paths(home.path());
+
+        let single_skill = root.path().join("single");
+        fs::create_dir_all(&single_skill).unwrap();
+        fs::write(single_skill.join("SKILL.md"), "root skill").unwrap();
+
+        install_codex_skills(None, &single_skill, "banger-readme", &paths).unwrap();
+        assert_eq!(
+            fs::read_to_string(paths.codex_skills.join("banger-readme/SKILL.md")).unwrap(),
+            "root skill"
+        );
+
+        let empty = root.path().join("empty");
+        fs::create_dir_all(&empty).unwrap();
+        assert!(install_codex_skills(None, &empty, "banger-readme", &paths).is_err());
+    }
+
+    #[test]
+    fn open_plugin_antigravity_missing_manifest_behavior() {
+        let src = tempdir().unwrap();
+        let home = tempdir().unwrap();
+        let paths = test_paths(home.path());
+        fs::create_dir_all(src.path().join("skills/banger-readme")).unwrap();
+        fs::write(src.path().join("skills/banger-readme/SKILL.md"), "skill").unwrap();
+
+        let plugin = PluginType::OpenPlugin(OpenPluginMeta {
+            name: "banger-readme".to_string(),
+            version: Some("0.8.0".to_string()),
+            description: None,
+            author: None,
+            license: None,
+            skills: vec![],
+            skills_dir: Some(src.path().join("skills")),
+        });
+
+        let agy_only = InstallTargets {
+            pi: false,
+            claude: false,
+            antigravity: true,
+            codex: false,
+        };
+        assert!(install_from_dir(src.path(), &plugin, &paths, &test_ctx(agy_only, None)).is_err());
+
+        let agy_and_codex = InstallTargets {
+            pi: false,
+            claude: false,
+            antigravity: true,
+            codex: true,
+        };
+        install_from_dir(src.path(), &plugin, &paths, &test_ctx(agy_and_codex, None)).unwrap();
+        assert!(paths.codex_skills.join("banger-readme/SKILL.md").exists());
+        assert!(!paths.antigravity_plugins.exists());
     }
 }
