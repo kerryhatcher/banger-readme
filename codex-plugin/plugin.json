@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "banger-readme",
+  "version": "0.8.0",
+  "description": "Create, review, and improve repository READMEs using the rmb scorer.",
+  "author": { "name": "Kerry Hatcher" },
+  "repository": "https://github.com/kerryhatcher/banger-readme",
+  "license": "MIT",
+  "keywords": ["readme", "documentation", "markdown", "scoring"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Banger README",
+        "shortDescription": "Build better READMEs",
+        "longDescription": "Create, review, and improve repository READMEs with evidence from the codebase and feedback from the rmb scoring CLI.",
+        "developerName": "Kerry Hatcher",
+        "category": "Developer Tools",
+        "capabilities": ["Write"],
+        "defaultPrompt": ["Review and improve this repository's README.", "Score this README and explain the most useful improvements."]
+      }
+    }
+  }
+}

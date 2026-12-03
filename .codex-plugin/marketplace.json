@@ -1,0 +1,12 @@
+{
+  "name": "banger-readme",
+  "interface": { "displayName": "Banger README" },
+  "plugins": [
+    {
+      "name": "banger-readme",
+      "source": { "source": "local", "path": "./codex-plugin" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}

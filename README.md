@@ -109,6 +109,23 @@ It fetches the bundled `banger-readme` plugin from GitHub and installs it to:
 
 Re-running `rmb install` replaces the existing installation, so it doubles as an update command.
 
+### Codex plugin
+
+The repository also includes a Codex plugin with a README writing, review, and
+scoring skill. From a clone of this repository, register its marketplace and
+install the plugin:
+
+```bash
+codex plugin marketplace add .
+codex plugin add banger-readme@banger-readme
+```
+
+Restart or open a new Codex session after installation, then ask Codex to review,
+score, or improve a README. The plugin uses `rmb` when available; install the CLI
+separately using the instructions below. To use a Git marketplace instead of a
+local clone, pass `kerryhatcher/banger-readme` to `codex plugin marketplace add`
+after the marketplace has been published to that repository.
+
 ## 📖 Usage
 
 <details>
