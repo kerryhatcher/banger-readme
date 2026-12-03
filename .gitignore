@@ -24,3 +24,7 @@ target
 # Added by cargo
 
 /target
+
+# Node/Pi package installs
+node_modules/
+package-lock.json

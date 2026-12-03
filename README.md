@@ -104,10 +104,32 @@ It fetches the bundled `banger-readme` plugin from GitHub and installs it to:
 
 | Target | Location |
 |---|---|
-| Pi coding harness | `~/.pi/agent/skills/banger-readme/` |
+| Pi coding harness | `~/.pi/agent/skills/banger-readme/` and `~/.pi/agent/extensions/banger-readme.ts` |
 | Claude Code | `~/.claude/plugins/cache/` (skills symlinked into `~/.claude/skills/`) |
 
 Re-running `rmb install` replaces the existing installation, so it doubles as an update command.
+
+### Pi extension
+
+On Pi, the bundled extension adds native tools on top of the skill:
+
+| Tool | What it does |
+|---|---|
+| `readme_score` | Runs `rmb score --json`, parses the report, and returns a compact, ranked list of the highest-impact fixes |
+| `readme_ask` | Asks the README setup questions (license, contributing, code of conduct, security, palette) with options and previews |
+| `readme_svg` | Generates `assets/logo.svg` and `assets/header.svg` (with dark-mode variants) and prints the markdown embed snippet |
+
+It also registers a `/banger-readme` command and discovers the bundled skill via `resources_discover`. Load it directly with:
+
+```bash
+pi -e ./plugin/extensions/banger-readme.ts
+```
+
+or install the package without cloning the repository:
+
+```bash
+pi install git:github.com/kerryhatcher/banger-readme
+```
 
 ## 📖 Usage
 
