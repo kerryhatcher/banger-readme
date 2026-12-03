@@ -2,12 +2,16 @@ use anyhow::{Context, Result};
 use git2::Repository;
 use tempfile::TempDir;
 
-/// Clone a git repository to a temporary directory and return its path.
+/// Clone a git repository (shallow, depth 1) to a temporary directory and return its path.
 /// If `branch` is provided, check out that branch after cloning.
 pub fn clone_to_temp(url: &str, branch: Option<&str>) -> Result<TempDir> {
     let temp = TempDir::new().context("Failed to create temp directory")?;
 
+    let mut fetch_opts = git2::FetchOptions::new();
+    fetch_opts.depth(1);
+
     let mut builder = git2::build::RepoBuilder::new();
+    builder.fetch_options(fetch_opts);
     if let Some(b) = branch {
         builder.branch(b);
     }
