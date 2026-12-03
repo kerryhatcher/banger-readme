@@ -52,7 +52,10 @@ pub fn analyze(structure: &ReadmeStructure, repo_dir: Option<&Path>) -> LinkChec
         if let Some(ref client) = client {
             match check_url(client, url) {
                 Ok(status) => {
-                    if status.contains("404") || status.contains("500") || status.contains("timeout") {
+                    if status.contains("404")
+                        || status.contains("500")
+                        || status.contains("timeout")
+                    {
                         broken_count += 1;
                     }
                     if status.contains("301") || status.contains("302") {
@@ -284,8 +287,7 @@ fn check_anchors(structure: &ReadmeStructure, dir: &Path) -> bool {
         let fragment_lower = fragment.to_lowercase().replace('-', " ");
         let found = headings.iter().any(|h| {
             let h_lower = h.to_lowercase();
-            h_lower == fragment_lower
-                || h_lower.replace(' ', "-") == fragment.to_lowercase()
+            h_lower == fragment_lower || h_lower.replace(' ', "-") == fragment.to_lowercase()
         });
 
         if !found {
