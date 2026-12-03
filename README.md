@@ -87,19 +87,20 @@ rmb install
 
 ## 🤖 Agent Setup
 
-`rmb install` bootstraps the **banger-readme** plugin into your coding agents. Once installed, your agent can score drafts, audit hygiene files, generate logos and headers, and iterate until your README reaches an A grade.
+`rmb install` auto-detects which supported coding agents are installed on your machine and bootstraps **banger-readme** into each of them. Once installed, your agent can score drafts, audit hygiene files, generate logos and headers, and iterate until your README reaches an A grade.
 
 ```bash
-# Bootstrap into Pi, Claude Code, and Antigravity (default)
+# Auto-detect installed agents (Pi, Claude Code, Antigravity, Codex)
 rmb install
+
+# Install to every supported agent regardless of detection
+rmb install --all
 
 # Target a single harness
 rmb install --antigravity-only
+rmb install --codex-only
 rmb install --claude-only
 rmb install --pi-only
-
-# Or install directly with the Antigravity CLI
-agy plugin install https://github.com/kerryhatcher/banger-readme/tree/main/plugin
 ```
 
 It fetches the bundled `banger-readme` plugin from GitHub and installs it to:
@@ -107,6 +108,7 @@ It fetches the bundled `banger-readme` plugin from GitHub and installs it to:
 | Target | Location |
 |---|---|
 | Google Antigravity | `~/.gemini/config/plugins/banger-readme/` |
+| OpenAI Codex | `~/.agents/skills/banger-readme/` |
 | Pi coding harness | `~/.pi/agent/skills/banger-readme/` and `~/.pi/agent/extensions/banger-readme.ts` |
 | Claude Code | `~/.claude/plugins/cache/` (skills symlinked into `~/.claude/skills/`) |
 
@@ -183,11 +185,15 @@ rmb score . --check --threshold 70
 <summary><b>🤖 Bootstrapping into agents</b></summary>
 
 ```bash
-# Install the rmb plugin into Pi, Claude Code, and Antigravity
+# Auto-detect installed agents and install the rmb plugin/skill
 rmb install
+
+# Install to all supported agents regardless of auto-detection
+rmb install --all
 
 # Only one target
 rmb install --antigravity-only
+rmb install --codex-only
 rmb install --pi-only
 rmb install --claude-only
 
