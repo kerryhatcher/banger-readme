@@ -23,7 +23,7 @@ Author and polish GitHub READMEs that score **A (80+)** or **A+ (90+)** on `rmb`
 ## Tool Priority (MCP First, CLI Fallback)
 
 1. **Prefer the bundled `rmb` MCP tools** when available:
-   - `score_readme` — score a local directory, README file, or raw URL (includes repository hygiene & local image checks).
+   - `score_readme` — score a local directory, README file, or (when `rmb mcp --allow-remote` is enabled) a raw `http(s)://` URL. Includes repository hygiene & local image checks.
    - `score_draft` — score raw Markdown in memory before overwriting `README.md` (pass `repo_dir` to include local hygiene & image checks).
    - `get_rubric` — inspect live categories, check weights, anti-pattern penalties, and compiled optional features (`deep`, `links`, `multi_lang`).
 2. **CLI fallback** when MCP is unavailable: run `rmb score . --json` directly, or invoke [run-rmb.sh](./scripts/run-rmb.sh) by its path relative to this installed `SKILL.md` while keeping the target repository as your working directory (e.g. `"<skill-dir>/scripts/run-rmb.sh" score . --json`). If `rmb` is not installed, tell the user to install it with `cargo install banger-readme`.

@@ -110,13 +110,20 @@ struct ScoreOptions {
 }
 
 impl ScoreOptions {
-    fn from_args(args: &Value) -> Self {
-        Self {
+    fn from_args(args: &Value, config: &McpConfig) -> std::result::Result<Self, String> {
+        let links = arg_bool(args, "links");
+        if links && !config.allow_remote {
+            return Err(
+                "Link checking makes outbound HTTP requests and requires `rmb mcp --allow-remote`."
+                    .to_string(),
+            );
+        }
+        Ok(Self {
             deep: arg_bool(args, "deep"),
-            links: arg_bool(args, "links"),
+            links,
             multi_lang: arg_bool(args, "multi_lang"),
             threshold: args.get("threshold").and_then(Value::as_u64).unwrap_or(80) as u32,
-        }
+        })
     }
 }
 
@@ -385,7 +392,10 @@ fn tool_error(message: &str) -> Value {
 fn tool_score_readme(args: &Value, config: &McpConfig) -> Value {
     let target = args.get("target").and_then(Value::as_str).unwrap_or(".");
     let no_hygiene = arg_bool(args, "no_hygiene");
-    let opts = ScoreOptions::from_args(args);
+    let opts = match ScoreOptions::from_args(args, config) {
+        Ok(o) => o,
+        Err(msg) => return tool_error(&msg),
+    };
 
     let (raw, repo_dir, resolved_target) =
         if target.starts_with("http://") || target.starts_with("https://") {
@@ -456,7 +466,10 @@ fn tool_score_draft(args: &Value, config: &McpConfig) -> Value {
         None => None,
     };
 
-    let opts = ScoreOptions::from_args(args);
+    let opts = match ScoreOptions::from_args(args, config) {
+        Ok(o) => o,
+        Err(msg) => return tool_error(&msg),
+    };
     let report = engine::score_readme(
         markdown,
         repo_dir.as_deref(),

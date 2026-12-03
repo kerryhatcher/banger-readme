@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-# Locate the rmb binary across PATH, Cargo's default bin dir, or a local build.
+# Locate the installed rmb binary from trusted user locations only (never ./target of an audited repo).
 find_rmb() {
   if command -v rmb >/dev/null 2>&1; then
     command -v rmb
@@ -9,14 +9,6 @@ find_rmb() {
   fi
   if [ -x "${HOME}/.cargo/bin/rmb" ]; then
     printf '%s\n' "${HOME}/.cargo/bin/rmb"
-    return 0
-  fi
-  if [ -x "./target/release/rmb" ]; then
-    printf '%s\n' "./target/release/rmb"
-    return 0
-  fi
-  if [ -x "./target/debug/rmb" ]; then
-    printf '%s\n' "./target/debug/rmb"
     return 0
   fi
   return 1
