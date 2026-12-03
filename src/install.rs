@@ -7,29 +7,133 @@ use crate::config::InstallPaths;
 use crate::git;
 use crate::plugin::PluginType;
 
-/// Install the bundled rmb plugin from a local directory to Pi and/or Claude Code.
+/// Target coding agents selected for installation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstallTargets {
+    pub pi: bool,
+    pub claude: bool,
+    pub antigravity: bool,
+}
+
+impl InstallTargets {
+    pub fn from_flags(pi_only: bool, claude_only: bool, antigravity_only: bool) -> Self {
+        if pi_only {
+            Self {
+                pi: true,
+                claude: false,
+                antigravity: false,
+            }
+        } else if claude_only {
+            Self {
+                pi: false,
+                claude: true,
+                antigravity: false,
+            }
+        } else if antigravity_only {
+            Self {
+                pi: false,
+                claude: false,
+                antigravity: true,
+            }
+        } else {
+            Self {
+                pi: true,
+                claude: true,
+                antigravity: true,
+            }
+        }
+    }
+}
+
+/// Install the bundled rmb plugin from a local directory to Pi, Claude Code, and/or Antigravity.
 pub fn install_from_dir(
     dir: &Path,
     plugin: &PluginType,
     paths: &InstallPaths,
+    targets: InstallTargets,
     git_url: Option<&str>,
     commit_sha: Option<&str>,
 ) -> Result<()> {
     match plugin {
         PluginType::PiSkill(meta) => {
-            install_pi_skill(dir, meta, paths)?;
+            if targets.pi {
+                install_pi_skill(dir, meta, paths)?;
+            } else {
+                println!("{} Skipping Pi skill (not selected)", "⚠".yellow());
+            }
         }
         PluginType::ClaudePlugin(meta) => {
-            install_claude_plugin(dir, meta, paths, git_url, commit_sha)?;
+            if targets.claude {
+                install_claude_plugin(dir, meta, paths, git_url, commit_sha)?;
+            } else {
+                println!(
+                    "{} Skipping Claude Code plugin (not selected)",
+                    "⚠".yellow()
+                );
+            }
         }
         PluginType::Both { pi, claude } => {
-            install_pi_skill(dir, pi, paths)?;
-            install_claude_plugin(dir, claude, paths, git_url, commit_sha)?;
+            if targets.pi {
+                install_pi_skill(dir, pi, paths)?;
+            }
+            if targets.claude {
+                install_claude_plugin(dir, claude, paths, git_url, commit_sha)?;
+            }
+            if targets.antigravity && has_antigravity_manifest(dir) {
+                install_antigravity_plugin(dir, &claude.name, paths)?;
+            }
         }
         PluginType::OpenPlugin(meta) => {
-            install_open_plugin(dir, meta, paths, git_url, commit_sha)?;
+            install_open_plugin(dir, meta, paths, targets, git_url, commit_sha)?;
         }
     }
+    Ok(())
+}
+
+fn has_antigravity_manifest(dir: &Path) -> bool {
+    dir.join("plugin.json").exists()
+        || dir.join(".antigravity-plugin").join("plugin.json").exists()
+        || dir.join(".gemini-plugin").join("plugin.json").exists()
+}
+
+/// Install an Antigravity plugin by copying the plugin directory to
+/// `~/.gemini/config/plugins/<name>/`.
+pub(crate) fn install_antigravity_plugin(
+    dir: &Path,
+    name: &str,
+    paths: &InstallPaths,
+) -> Result<()> {
+    let dest = paths.antigravity_plugins.join(name);
+
+    println!(
+        "{} Installing Antigravity plugin '{}' to {}",
+        "→".cyan().bold(),
+        name.green(),
+        dest.display().to_string().dimmed()
+    );
+
+    if dest.exists() {
+        println!(
+            "  {} Existing installation found, replacing...",
+            "⚠".yellow()
+        );
+        fs::remove_dir_all(&dest).context(format!(
+            "Failed to remove existing Antigravity plugin at {}",
+            dest.display()
+        ))?;
+    }
+
+    copy_dir_recursive(dir, &dest).context(format!(
+        "Failed to copy Antigravity plugin to {}",
+        dest.display()
+    ))?;
+
+    println!(
+        "  {} Antigravity plugin '{}' installed successfully",
+        "✓".green().bold(),
+        name.green()
+    );
+
     Ok(())
 }
 
@@ -279,11 +383,12 @@ fn is_leap(y: i64) -> bool {
     (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0)
 }
 
-/// Install an Open Plugin by copying its skills to Pi and registering with Claude Code.
+/// Install an Open Plugin to the selected targets (Pi, Claude Code, and/or Antigravity).
 fn install_open_plugin(
     dir: &Path,
     meta: &crate::plugin::OpenPluginMeta,
     paths: &InstallPaths,
+    targets: InstallTargets,
     git_url: Option<&str>,
     commit_sha: Option<&str>,
 ) -> Result<()> {
@@ -295,26 +400,35 @@ fn install_open_plugin(
     );
 
     // Install each skill to Pi
-    if let Some(ref skills_dir) = meta.skills_dir {
-        for skill_meta in &meta.skills {
-            let skill_src = skills_dir.join(&skill_meta.name);
-            if skill_src.exists() {
-                install_pi_skill(&skill_src, skill_meta, paths)?;
+    if targets.pi {
+        if let Some(ref skills_dir) = meta.skills_dir {
+            for skill_meta in &meta.skills {
+                let skill_src = skills_dir.join(&skill_meta.name);
+                if skill_src.exists() {
+                    install_pi_skill(&skill_src, skill_meta, paths)?;
+                }
             }
+        } else if !meta.skills.is_empty() {
+            // Root SKILL.md — install the whole directory as a single skill
+            install_pi_skill(dir, &meta.skills[0], paths)?;
         }
-    } else if !meta.skills.is_empty() {
-        // Root SKILL.md — install the whole directory as a single skill
-        install_pi_skill(dir, &meta.skills[0], paths)?;
     }
 
-    // Also install as Claude Code plugin
-    let claude_meta = crate::plugin::ClaudePluginMeta {
-        name: meta.name.clone(),
-        version: meta.version.clone(),
-        description: meta.description.clone(),
-        components: vec!["skills".to_string()],
-    };
-    install_claude_plugin(dir, &claude_meta, paths, git_url, commit_sha)?;
+    // Install as Claude Code plugin
+    if targets.claude {
+        let claude_meta = crate::plugin::ClaudePluginMeta {
+            name: meta.name.clone(),
+            version: meta.version.clone(),
+            description: meta.description.clone(),
+            components: vec!["skills".to_string()],
+        };
+        install_claude_plugin(dir, &claude_meta, paths, git_url, commit_sha)?;
+    }
+
+    // Install as native Antigravity plugin
+    if targets.antigravity && has_antigravity_manifest(dir) {
+        install_antigravity_plugin(dir, &meta.name, paths)?;
+    }
 
     println!(
         "  {} Open Plugin '{}' installed successfully",
@@ -350,4 +464,102 @@ fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plugin::{OpenPluginMeta, PiSkillMeta};
+    use tempfile::TempDir;
+
+    #[test]
+    fn install_targets_from_flags() {
+        assert_eq!(
+            InstallTargets::from_flags(false, false, false),
+            InstallTargets {
+                pi: true,
+                claude: true,
+                antigravity: true,
+            }
+        );
+        assert_eq!(
+            InstallTargets::from_flags(true, false, false),
+            InstallTargets {
+                pi: true,
+                claude: false,
+                antigravity: false,
+            }
+        );
+        assert_eq!(
+            InstallTargets::from_flags(false, true, false),
+            InstallTargets {
+                pi: false,
+                claude: true,
+                antigravity: false,
+            }
+        );
+        assert_eq!(
+            InstallTargets::from_flags(false, false, true),
+            InstallTargets {
+                pi: false,
+                claude: false,
+                antigravity: true,
+            }
+        );
+    }
+
+    #[test]
+    fn antigravity_only_installs_only_antigravity_plugin() {
+        let src = TempDir::new().unwrap();
+        let home = TempDir::new().unwrap();
+
+        fs::create_dir_all(src.path().join(".antigravity-plugin")).unwrap();
+        fs::write(
+            src.path().join(".antigravity-plugin").join("plugin.json"),
+            r#"{"name":"banger-readme"}"#,
+        )
+        .unwrap();
+        fs::create_dir_all(src.path().join("skills").join("banger-readme")).unwrap();
+        fs::write(
+            src.path()
+                .join("skills")
+                .join("banger-readme")
+                .join("SKILL.md"),
+            "---\nname: banger-readme\ndescription: test\n---\nBody\n",
+        )
+        .unwrap();
+
+        let paths = InstallPaths {
+            pi_skills: home.path().join(".pi/agent/skills"),
+            claude_plugins_cache: home.path().join(".claude/plugins/cache"),
+            claude_installed_json: home.path().join(".claude/plugins/installed_plugins.json"),
+            claude_skills: home.path().join(".claude/skills"),
+            antigravity_plugins: home.path().join(".gemini/config/plugins"),
+        };
+
+        let plugin = PluginType::OpenPlugin(OpenPluginMeta {
+            name: "banger-readme".to_string(),
+            version: Some("0.8.0".to_string()),
+            description: Some("test".to_string()),
+            author: None,
+            license: None,
+            skills: vec![PiSkillMeta {
+                name: "banger-readme".to_string(),
+                description: "test".to_string(),
+            }],
+            skills_dir: Some(src.path().join("skills")),
+        });
+
+        let targets = InstallTargets::from_flags(false, false, true);
+        install_from_dir(src.path(), &plugin, &paths, targets, None, None).unwrap();
+
+        assert!(paths
+            .antigravity_plugins
+            .join("banger-readme")
+            .join(".antigravity-plugin")
+            .join("plugin.json")
+            .exists());
+        assert!(!paths.pi_skills.exists());
+        assert!(!paths.claude_plugins_cache.exists());
+    }
 }

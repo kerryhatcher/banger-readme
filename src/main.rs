@@ -1,6 +1,7 @@
 mod config;
 mod git;
 mod install;
+mod mcp;
 mod plugin;
 mod score;
 
@@ -21,19 +22,27 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Bootstrap the rmb skill into your coding agents (Pi and Claude Code).
+    /// Bootstrap the rmb plugin/skill into your coding agents (Pi, Claude Code, and Antigravity).
     ///
     /// Fetches the bundled banger-readme plugin and installs it so your agents
-    /// can use rmb's README skill. Installs to both agents by default.
+    /// can use rmb's README skill, rules, auditor subagent, and MCP server.
+    /// Installs to all supported agents by default.
     Install {
         /// Only install for the Pi coding harness.
-        #[arg(long, conflicts_with = "claude_only")]
+        #[arg(long, conflicts_with_all = ["claude_only", "antigravity_only"])]
         pi_only: bool,
 
         /// Only install for Claude Code.
-        #[arg(long, conflicts_with = "pi_only")]
+        #[arg(long, conflicts_with_all = ["pi_only", "antigravity_only"])]
         claude_only: bool,
+
+        /// Only install for Google Antigravity (~/.gemini/config/plugins/banger-readme).
+        #[arg(long, alias = "agy-only", conflicts_with_all = ["pi_only", "claude_only"])]
+        antigravity_only: bool,
     },
+
+    /// Run the banger-readme MCP server over stdio (for Antigravity and other MCP clients).
+    Mcp,
 
     /// Score a README against best-practice criteria.
     Score {
@@ -81,8 +90,12 @@ fn main() -> Result<()> {
         Commands::Install {
             pi_only,
             claude_only,
+            antigravity_only,
         } => {
-            cmd_install(pi_only, claude_only)?;
+            cmd_install(pi_only, claude_only, antigravity_only)?;
+        }
+        Commands::Mcp => {
+            mcp::run_stdio_server()?;
         }
         Commands::Score {
             target,
@@ -94,7 +107,9 @@ fn main() -> Result<()> {
             links,
             multi_lang,
         } => {
-            cmd_score(&target, json, check, threshold, no_hygiene, deep, links, multi_lang)?;
+            cmd_score(
+                &target, json, check, threshold, no_hygiene, deep, links, multi_lang,
+            )?;
         }
     }
 
@@ -103,9 +118,9 @@ fn main() -> Result<()> {
 
 const SELF_INSTALL_REPO: &str = "https://github.com/kerryhatcher/banger-readme";
 
-/// Bootstrap the rmb skill into Pi and/or Claude Code by fetching the bundled
-/// banger-readme plugin and installing it.
-fn cmd_install(pi_only: bool, claude_only: bool) -> Result<()> {
+/// Bootstrap the rmb plugin into Pi, Claude Code, and/or Antigravity by fetching
+/// the bundled banger-readme plugin and installing it.
+fn cmd_install(pi_only: bool, claude_only: bool, antigravity_only: bool) -> Result<()> {
     println!(
         "{} Fetching banger-readme plugin from GitHub...",
         "→".cyan().bold()
@@ -131,34 +146,20 @@ fn cmd_install(pi_only: bool, claude_only: bool) -> Result<()> {
     );
 
     let paths = config::InstallPaths::detect();
+    let targets = install::InstallTargets::from_flags(pi_only, claude_only, antigravity_only);
 
     // Get git metadata
     let repo = git2::Repository::open(temp.path()).ok();
     let commit_sha = repo.as_ref().and_then(|r| git::head_sha(r).ok());
 
-    match &plugin {
-        plugin::PluginType::PiSkill(_) if claude_only => {
-            println!(
-                "{} Skipping Pi skill (--claude-only specified)",
-                "⚠".yellow()
-            );
-        }
-        plugin::PluginType::ClaudePlugin(_) if pi_only => {
-            println!(
-                "{} Skipping Claude Code plugin (--pi-only specified)",
-                "⚠".yellow()
-            );
-        }
-        _ => {
-            install::install_from_dir(
-                &plugin_dir,
-                &plugin,
-                &paths,
-                Some(SELF_INSTALL_REPO),
-                commit_sha.as_deref(),
-            )?;
-        }
-    }
+    install::install_from_dir(
+        &plugin_dir,
+        &plugin,
+        &paths,
+        targets,
+        Some(SELF_INSTALL_REPO),
+        commit_sha.as_deref(),
+    )?;
 
     println!("\n{} Done!", "🎉".green().bold());
 
@@ -209,7 +210,8 @@ fn cmd_score(
         }
     };
 
-    let report = score::engine::score_readme(&raw, repo_dir.map(|p| p as &Path), deep, links, multi_lang);
+    let report =
+        score::engine::score_readme(&raw, repo_dir.map(|p| p as &Path), deep, links, multi_lang);
 
     if json {
         report.print_json();

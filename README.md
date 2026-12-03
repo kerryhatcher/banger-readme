@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
 </p>
 
-**rmb** is a CLI for building and rating great READMEs. It **scores** any README against 50+ research-backed criteria — locally, no AI, no API calls — and **bootstraps the rmb skill** into your coding agents ([Pi](https://github.com/earendil-works/pi) and [Claude Code](https://docs.anthropic.com/en/docs/claude-code)) so they can author README files (logo, header, and all 14 sections) that actually score well.
+**rmb** is a CLI for building and rating great READMEs. It **scores** any README against 50+ research-backed criteria — locally, no AI, no API calls — and **ships a plugin + MCP server** for [Antigravity](https://antigravity.google), [Claude Code](https://docs.anthropic.com/en/docs/claude-code), and [Pi](https://github.com/earendil-works/pi) so agents can author READMEs that actually score well.
 
 ## 📋 Table of Contents
 
@@ -38,7 +38,7 @@ Most open source READMEs are mediocre. Research shows that a great README can **
 
 - **📊 README scoring** — Scores any README against 50+ criteria across 5 categories — no LLM required
 - **🎯 Actionable feedback** — Every failed check comes with a specific, ranked recommendation
-- **🤖 Agent bootstrap** — One command drops the rmb README skill into Pi and Claude Code
+- **🤖 Agent extension** — Native Antigravity plugin (MCP server, skill, rules, and `readme-auditor` subagent) plus Pi and Claude Code support
 - **🔒 Fully local** — Scoring is deterministic and offline; no AI, no API keys, no telemetry
 - **⚙️ CI-friendly** — `--json` output and `--check --threshold` for failing builds on low scores
 
@@ -51,7 +51,7 @@ cargo install banger-readme
 # Score a README
 rmb score .
 
-# Bootstrap the rmb skill into your agents (Pi + Claude Code)
+# Bootstrap the rmb plugin into your agents (Pi, Claude Code, Antigravity)
 rmb install
 ```
 
@@ -87,25 +87,35 @@ rmb install
 
 ## 🤖 Agent Setup
 
-`rmb install` bootstraps the **rmb README skill** into your coding agents. Once installed, your agent can author READMEs — generating logos and headers, structuring all 14 sections, and following the same research `rmb score` checks against.
+`rmb install` bootstraps the **banger-readme** plugin into your coding agents. Once installed, your agent can score drafts, audit hygiene files, generate logos and headers, and iterate until your README reaches an A grade.
 
 ```bash
-# Bootstrap into both Pi and Claude Code (default)
+# Bootstrap into Pi, Claude Code, and Antigravity (default)
 rmb install
 
-# Only Pi
+# Target a single harness
+rmb install --antigravity-only
+rmb install --claude-only
 rmb install --pi-only
 
-# Only Claude Code
-rmb install --claude-only
+# Or install directly with the Antigravity CLI
+agy plugin install https://github.com/kerryhatcher/banger-readme/tree/main/plugin
 ```
 
 It fetches the bundled `banger-readme` plugin from GitHub and installs it to:
 
 | Target | Location |
 |---|---|
+| Google Antigravity | `~/.gemini/config/plugins/banger-readme/` |
 | Pi coding harness | `~/.pi/agent/skills/banger-readme/` |
 | Claude Code | `~/.claude/plugins/cache/` (skills symlinked into `~/.claude/skills/`) |
+
+The Antigravity plugin bundles:
+
+- **MCP Server (`rmb mcp`)** — Exposes `score_readme`, `score_draft`, and `get_rubric` directly over stdio
+- **Skill (`banger-readme`)** — Step-by-step authoring workflow with rubric and template references
+- **Subagent (`readme-auditor`)** — Read-only auditor that scores READMEs and produces a ranked fix plan
+- **Rules (`rules/AGENTS.md`)** — Lightweight README guardrails applied when editing `README.md`
 
 Re-running `rmb install` replaces the existing installation, so it doubles as an update command.
 
@@ -134,12 +144,16 @@ rmb score . --check --threshold 70
 <summary><b>🤖 Bootstrapping into agents</b></summary>
 
 ```bash
-# Install the rmb skill into both Pi and Claude Code
+# Install the rmb plugin into Pi, Claude Code, and Antigravity
 rmb install
 
 # Only one target
+rmb install --antigravity-only
 rmb install --pi-only
 rmb install --claude-only
+
+# Start the stdio MCP server (used automatically by the Antigravity plugin)
+rmb mcp
 ```
 
 </details>

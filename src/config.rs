@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-/// Paths used by the installer for Pi and Claude Code plugin directories.
+/// Paths used by the installer for Pi, Claude Code, and Antigravity plugin directories.
 pub struct InstallPaths {
     /// Pi skills directory: ~/.pi/agent/skills/
     pub pi_skills: PathBuf,
@@ -10,6 +10,8 @@ pub struct InstallPaths {
     pub claude_installed_json: PathBuf,
     /// Claude Code skills directory: ~/.claude/skills/
     pub claude_skills: PathBuf,
+    /// Antigravity global plugins directory: ~/.gemini/config/plugins/
+    pub antigravity_plugins: PathBuf,
 }
 
 impl InstallPaths {
@@ -24,6 +26,7 @@ impl InstallPaths {
                 .join("plugins")
                 .join("installed_plugins.json"),
             claude_skills: home.join(".claude").join("skills"),
+            antigravity_plugins: home.join(".gemini").join("config").join("plugins"),
         }
     }
 }

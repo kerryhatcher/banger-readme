@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "banger-readme",
+  "displayName": "Banger README (rmb)",
+  "version": "0.8.0",
+  "description": "Score, audit, and author standout GitHub READMEs with rmb. Bundles the rmb MCP server (score_readme, score_draft, get_rubric), the banger-readme skill with templates and rubric references, README guardrails, and a dedicated readme-auditor subagent.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Kerry Hatcher",
+    "url": "https://github.com/kerryhatcher"
+  },
+  "homepage": "https://github.com/kerryhatcher/banger-readme",
+  "repository": "https://github.com/kerryhatcher/banger-readme",
+  "license": "MIT",
+  "keywords": [
+    "readme",
+    "documentation",
+    "github",
+    "markdown",
+    "scoring",
+    "svg",
+    "rmb"
+  ],
+  "suggestedPrompts": [
+    "Audit this repository's README with rmb and fix the highest-impact gaps to reach an A grade",
+    "Create a new README, SVG logo, and dark/light header banner for this project",
+    "Score our README draft against the rmb rubric and check companion hygiene files"
+  ]
+}
