@@ -498,15 +498,106 @@ fn compiled_features_json() -> Value {
     })
 }
 
-fn rubric_category(name: &str, max_points: u32, checks: &[(&str, i32, Option<&str>)]) -> Value {
-    let items: Vec<Value> = checks
-        .iter()
-        .map(|(check_name, pts, note)| match note {
-            Some(n) => json!({ "name": check_name, "points": pts, "note": n }),
-            None => json!({ "name": check_name, "points": pts }),
-        })
-        .collect();
-    json!({ "name": name, "max_points": max_points, "checks": items })
+const RUBRIC_SPEC: &str = "\
+# Content Completeness | 35
+Logo/Banner | 3
+Badges | 3 | >=2 badge URLs
+One-liner | 3 | Single-line plain markdown paragraph (30-400 chars) gets 1.0; HTML <p> gets 0.7
+Demo GIF/Screenshot | 4 | GIF, demo/screenshot/preview heading, or >=2 images
+Feature Highlights | 3
+Quick Start | 3 | Explicit heading gets 1.0; code block in first 30 lines gets 0.5
+Table of Contents | 2 | Heading or >=5 anchor links
+The \"Why\" | 2
+Installation | 3
+Usage/Examples | 3
+API Reference | 2
+Contributing | 2
+License | 1
+Acknowledgements | 1
+Multi-language (bonus) | 2
+Live demo link (bonus) | 1
+# Visual Design | 25
+Has logo image | 3 | Image in first 20 lines
+Badge organization | 3 | <=5 badges on any single line
+Header hierarchy (no h4+) | 2
+Emoji in headers | 2 | >=3 headers with emoji
+Image/GIF count (>=2) | 3
+Collapsible sections | 2 | >=1 <details> tag
+Code syntax highlighting | 2 | >=50% language-tagged
+Link density | 2 | >=1 link per 300 chars
+Dark/light mode support | 2 | #gh-dark-mode-only, #gh-light-mode-only, or prefers-color-scheme
+Table usage | 2 | >=1 markdown table
+Line length discipline (<=80) | 2 | >=80% lines <=80 chars
+# Project Hygiene | 20
+LICENSE file | 3
+CONTRIBUTING.md | 3
+CODE_OF_CONDUCT.md | 2
+SECURITY.md | 2
+CHANGELOG.md | 1
+CI badge present | 3
+Test mention | 2
+Version badge | 2
+Support channels | 2
+# Cognitive Funneling | 15
+One-liner before installation | 3 | Within first 30 lines
+Demo before API docs | 3 | Within first 100 lines
+Features before contributing | 2
+Quick start before detailed install | 3
+Install before usage | 2
+License at bottom | 2 | In final 20% of headings
+# Text Quality | 10
+Readability grade (7-10) | 4
+Cliche-free copy | 2
+Active voice (<=20% passive) | 2
+Positive/welcoming tone | 1
+Sentence variety | 1
+# Image Heuristics | 4
+Logo dimensions (>=128x128) | 2
+Banner width (>=1200px) | 1
+Image format optimized | 1 | SVG or <=1MB non-BMP/TIFF
+";
+
+fn parse_rubric_categories(spec: &str) -> Vec<Value> {
+    let mut categories: Vec<Value> = Vec::new();
+    let mut current_name = String::new();
+    let mut current_max: u32 = 0;
+    let mut current_checks: Vec<Value> = Vec::new();
+
+    for line in spec.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if let Some(header) = line.strip_prefix("# ") {
+            if !current_name.is_empty() {
+                categories.push(json!({
+                    "name": current_name,
+                    "max_points": current_max,
+                    "checks": current_checks,
+                }));
+                current_checks = Vec::new();
+            }
+            let mut parts = header.split('|').map(str::trim);
+            current_name = parts.next().unwrap_or_default().to_string();
+            current_max = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        } else {
+            let mut parts = line.split('|').map(str::trim);
+            let check_name = parts.next().unwrap_or_default();
+            let pts: i32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            let item = match parts.next() {
+                Some(note) if !note.is_empty() => {
+                    json!({ "name": check_name, "points": pts, "note": note })
+                }
+                _ => json!({ "name": check_name, "points": pts }),
+            };
+            current_checks.push(item);
+        }
+    }
+
+    if !current_name.is_empty() {
+        categories.push(json!({
+            "name": current_name,
+            "max_points": current_max,
+            "checks": current_checks,
+        }));
+    }
+    categories
 }
 
 fn tool_get_rubric() -> Value {
@@ -526,111 +617,6 @@ fn tool_get_rubric() -> Value {
     .map(|(g, min, label)| json!({ "grade": g, "min_score": min, "label": label }))
     .collect::<Vec<_>>();
 
-    let categories = vec![
-        rubric_category(
-            "Content Completeness",
-            35,
-            &[
-                ("Logo/Banner", 3, None),
-                ("Badges", 3, Some(">=2 badge URLs")),
-                (
-                    "One-liner",
-                    3,
-                    Some("Single-line plain markdown paragraph (30-400 chars) gets 1.0; HTML <p> gets 0.7"),
-                ),
-                (
-                    "Demo GIF/Screenshot",
-                    4,
-                    Some("GIF, demo/screenshot/preview heading, or >=2 images"),
-                ),
-                ("Feature Highlights", 3, None),
-                (
-                    "Quick Start",
-                    3,
-                    Some("Explicit heading gets 1.0; code block in first 30 lines gets 0.5"),
-                ),
-                ("Table of Contents", 2, Some("Heading or >=5 anchor links")),
-                ("The \"Why\"", 2, None),
-                ("Installation", 3, None),
-                ("Usage/Examples", 3, None),
-                ("API Reference", 2, None),
-                ("Contributing", 2, None),
-                ("License", 1, None),
-                ("Acknowledgements", 1, None),
-                ("Multi-language (bonus)", 2, None),
-                ("Live demo link (bonus)", 1, None),
-            ],
-        ),
-        rubric_category(
-            "Visual Design",
-            25,
-            &[
-                ("Has logo image", 3, Some("Image in first 20 lines")),
-                ("Badge organization", 3, Some("<=5 badges on any single line")),
-                ("Header hierarchy (no h4+)", 2, None),
-                ("Emoji in headers", 2, Some(">=3 headers with emoji")),
-                ("Image/GIF count (>=2)", 3, None),
-                ("Collapsible sections", 2, Some(">=1 <details> tag")),
-                ("Code syntax highlighting", 2, Some(">=50% language-tagged")),
-                ("Link density", 2, Some(">=1 link per 300 chars")),
-                (
-                    "Dark/light mode support",
-                    2,
-                    Some("#gh-dark-mode-only, #gh-light-mode-only, or prefers-color-scheme"),
-                ),
-                ("Table usage", 2, Some(">=1 markdown table")),
-                ("Line length discipline (<=80)", 2, Some(">=80% lines <=80 chars")),
-            ],
-        ),
-        rubric_category(
-            "Project Hygiene",
-            20,
-            &[
-                ("LICENSE file", 3, None),
-                ("CONTRIBUTING.md", 3, None),
-                ("CODE_OF_CONDUCT.md", 2, None),
-                ("SECURITY.md", 2, None),
-                ("CHANGELOG.md", 1, None),
-                ("CI badge present", 3, None),
-                ("Test mention", 2, None),
-                ("Version badge", 2, None),
-                ("Support channels", 2, None),
-            ],
-        ),
-        rubric_category(
-            "Cognitive Funneling",
-            15,
-            &[
-                ("One-liner before installation", 3, Some("Within first 30 lines")),
-                ("Demo before API docs", 3, Some("Within first 100 lines")),
-                ("Features before contributing", 2, None),
-                ("Quick start before detailed install", 3, None),
-                ("Install before usage", 2, None),
-                ("License at bottom", 2, Some("In final 20% of headings")),
-            ],
-        ),
-        rubric_category(
-            "Text Quality",
-            10,
-            &[
-                ("Readability grade (7-10)", 4, None),
-                ("Cliche-free copy", 2, None),
-                ("Active voice (<=20% passive)", 2, None),
-                ("Positive/welcoming tone", 1, None),
-                ("Sentence variety", 1, None),
-            ],
-        ),
-        rubric_category(
-            "Image Heuristics",
-            4,
-            &[
-                ("Logo dimensions (>=128x128)", 2, None),
-                ("Banner width (>=1200px)", 1, None),
-                ("Image format optimized", 1, Some("SVG or <=1MB non-BMP/TIFF")),
-            ],
-        ),
-    ];
-
     let penalties = [
         ("No headers (wall of text)", -5),
         ("Placeholder text", -3),
@@ -648,7 +634,7 @@ fn tool_get_rubric() -> Value {
     tool_success(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "grade_scale": grades,
-        "categories": categories,
+        "categories": parse_rubric_categories(RUBRIC_SPEC),
         "antipattern_penalties": { "max_penalty": 15, "penalties": penalties },
         "compiled_features": compiled_features_json(),
     }))
