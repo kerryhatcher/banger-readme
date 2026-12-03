@@ -259,7 +259,7 @@ impl ScoredReport {
     }
 
     /// Generate actionable recommendations sorted by impact.
-    fn generate_recommendations(&self) -> Vec<Recommendation> {
+    pub(crate) fn generate_recommendations(&self) -> Vec<Recommendation> {
         let mut recs = Vec::new();
 
         // Collect failed checks from all categories
@@ -402,11 +402,12 @@ impl ScoredReport {
     }
 }
 
-struct Recommendation {
-    name: String,
-    points: f64,
-    impact: &'static str,
-    message: String,
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct Recommendation {
+    pub(crate) name: String,
+    pub(crate) points: f64,
+    pub(crate) impact: &'static str,
+    pub(crate) message: String,
 }
 
 fn recommendation_message(name: &str) -> String {
@@ -547,7 +548,7 @@ fn recommendation_message(name: &str) -> String {
 
 /// Benchmark percentiles derived from scoring known open source READMEs.
 /// These are approximate, based on our research sample of 30+ projects.
-fn benchmark_percentile(score: f64) -> f64 {
+pub(crate) fn benchmark_percentile(score: f64) -> f64 {
     // Benchmark data points (score, cumulative_percentile)
     let benchmarks: [(f64, f64); 10] = [
         (85.0, 95.0), // meilisearch-tier = top 5%

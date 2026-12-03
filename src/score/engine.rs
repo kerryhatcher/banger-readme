@@ -28,7 +28,9 @@ pub fn fetch_readme(target: &str) -> Result<(String, Option<String>)> {
         let resp = client
             .get(target)
             .send()
-            .context(format!("Failed to fetch URL: {target}"))?;
+            .context(format!("Failed to fetch URL: {target}"))?
+            .error_for_status()
+            .context(format!("HTTP error fetching URL: {target}"))?;
 
         let url = resp.url().to_string();
         let body = resp

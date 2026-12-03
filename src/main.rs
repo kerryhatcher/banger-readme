@@ -1,6 +1,7 @@
 mod config;
 mod git;
 mod install;
+mod mcp;
 mod plugin;
 mod score;
 
@@ -21,18 +22,34 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Bootstrap the rmb skill (and Pi extension) into your coding agents.
+    /// Bootstrap the rmb plugin/skill (and Pi extension) into your coding agents (Pi, Claude Code, and Antigravity).
     ///
     /// Fetches the bundled banger-readme plugin and installs it so your agents
-    /// can use rmb's README skill. Installs to both agents by default.
+    /// can use rmb's README skill, rules, auditor subagent, and MCP server.
+    /// Installs to all supported agents by default.
     Install {
         /// Only install for the Pi coding harness.
-        #[arg(long, conflicts_with = "claude_only")]
+        #[arg(long, conflicts_with_all = ["claude_only", "antigravity_only"])]
         pi_only: bool,
 
         /// Only install for Claude Code.
-        #[arg(long, conflicts_with = "pi_only")]
+        #[arg(long, conflicts_with_all = ["pi_only", "antigravity_only"])]
         claude_only: bool,
+
+        /// Only install for Google Antigravity (~/.gemini/config/plugins/banger-readme).
+        #[arg(long, alias = "agy-only", conflicts_with_all = ["pi_only", "claude_only"])]
+        antigravity_only: bool,
+    },
+
+    /// Run the banger-readme MCP server over stdio (for Antigravity and other MCP clients).
+    Mcp {
+        /// Optional workspace root to confine local file and directory scoring.
+        #[arg(long)]
+        root: Option<std::path::PathBuf>,
+
+        /// Allow fetching remote http(s) README URLs over MCP (disabled by default).
+        #[arg(long)]
+        allow_remote: bool,
     },
 
     /// Score a README against best-practice criteria.
@@ -81,8 +98,13 @@ fn main() -> Result<()> {
         Commands::Install {
             pi_only,
             claude_only,
+            antigravity_only,
         } => {
-            cmd_install(pi_only, claude_only)?;
+            cmd_install(pi_only, claude_only, antigravity_only)?;
+        }
+        Commands::Mcp { root, allow_remote } => {
+            let config = mcp::McpConfig::resolve(root, allow_remote)?;
+            mcp::run_stdio_server(config)?;
         }
         Commands::Score {
             target,
@@ -94,9 +116,16 @@ fn main() -> Result<()> {
             links,
             multi_lang,
         } => {
-            cmd_score(
-                &target, json, check, threshold, no_hygiene, deep, links, multi_lang,
-            )?;
+            cmd_score(&ScoreArgs {
+                target,
+                json,
+                check,
+                threshold,
+                no_hygiene,
+                deep,
+                links,
+                multi_lang,
+            })?;
         }
     }
 
@@ -105,9 +134,9 @@ fn main() -> Result<()> {
 
 const SELF_INSTALL_REPO: &str = "https://github.com/kerryhatcher/banger-readme";
 
-/// Bootstrap the rmb skill into Pi and/or Claude Code by fetching the bundled
-/// banger-readme plugin and installing it.
-fn cmd_install(pi_only: bool, claude_only: bool) -> Result<()> {
+/// Bootstrap the rmb plugin into Pi, Claude Code, and/or Antigravity by fetching
+/// the bundled banger-readme plugin and installing it.
+fn cmd_install(pi_only: bool, claude_only: bool, antigravity_only: bool) -> Result<()> {
     println!(
         "{} Fetching banger-readme plugin from GitHub...",
         "→".cyan().bold()
@@ -133,22 +162,19 @@ fn cmd_install(pi_only: bool, claude_only: bool) -> Result<()> {
     );
 
     let paths = config::InstallPaths::detect();
+    let targets = install::InstallTargets::from_flags(pi_only, claude_only, antigravity_only);
 
     // Get git metadata
     let repo = git2::Repository::open(temp.path()).ok();
     let commit_sha = repo.as_ref().and_then(|r| git::head_sha(r).ok());
 
-    let install_pi = !claude_only;
-    let install_claude = !pi_only;
-
     install::install_from_dir(
         &plugin_dir,
         &plugin,
         &paths,
+        targets,
         Some(SELF_INSTALL_REPO),
         commit_sha.as_deref(),
-        install_pi,
-        install_claude,
     )?;
 
     println!("\n{} Done!", "🎉".green().bold());
@@ -156,9 +182,8 @@ fn cmd_install(pi_only: bool, claude_only: bool) -> Result<()> {
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
-fn cmd_score(
-    target: &str,
+struct ScoreArgs {
+    target: String,
     json: bool,
     check: bool,
     threshold: u32,
@@ -166,8 +191,12 @@ fn cmd_score(
     deep: bool,
     links: bool,
     multi_lang: bool,
-) -> Result<()> {
+}
+
+fn cmd_score(args: &ScoreArgs) -> Result<()> {
     use std::path::Path;
+
+    let target = args.target.as_str();
 
     // Resolve target: URL, file, or directory
     let (raw, repo_dir) = if target.starts_with("http://") || target.starts_with("https://") {
@@ -185,7 +214,7 @@ fn cmd_score(
                         readme_path.display().to_string().dimmed()
                     );
                     let body = std::fs::read_to_string(&readme_path)?;
-                    let repo_dir = if no_hygiene { None } else { Some(path) };
+                    let repo_dir = if args.no_hygiene { None } else { Some(path) };
                     (body, repo_dir)
                 }
                 None => {
@@ -194,7 +223,7 @@ fn cmd_score(
             }
         } else if path.is_file() {
             let body = std::fs::read_to_string(path)?;
-            let repo_dir = if no_hygiene { None } else { path.parent() };
+            let repo_dir = if args.no_hygiene { None } else { path.parent() };
             (body, repo_dir)
         } else {
             anyhow::bail!("Target not found: {target}");
@@ -202,15 +231,15 @@ fn cmd_score(
     };
 
     let report =
-        score::engine::score_readme(&raw, repo_dir.map(|p| p as &Path), deep, links, multi_lang);
+        score::engine::score_readme(&raw, repo_dir, args.deep, args.links, args.multi_lang);
 
-    if json {
+    if args.json {
         report.print_json();
     } else {
         report.print_terminal();
     }
 
-    if check && (report.score as u32) < threshold {
+    if args.check && (report.score as u32) < args.threshold {
         std::process::exit(1);
     }
 
