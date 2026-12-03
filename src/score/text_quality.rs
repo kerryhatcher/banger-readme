@@ -79,7 +79,7 @@ pub fn analyze(structure: &ReadmeStructure) -> TextQualityResult {
 
     // ── 2. Cliché Detection (−2 pts penalty, scored as bonus for clean copy) ──
     let cliche_result = writing_analysis::detect_cliches(&plain_text).ok();
-    let cliche_free = cliche_result.map_or(true, |r| r.count == 0);
+    let cliche_free = cliche_result.is_none_or(|r| r.count == 0);
     let cliche_pts = if cliche_free { 2.0 } else { 0.0 };
 
     checks.push(Check {
@@ -92,9 +92,8 @@ pub fn analyze(structure: &ReadmeStructure) -> TextQualityResult {
     score += cliche_pts;
 
     // ── 3. Passive Voice (−2 pts penalty, scored as bonus for active voice) ──
-    let passive_result =
-        writing_analysis::detect_passive_voice(&plain_text).ok();
-    let passive_ok = passive_result.map_or(true, |r| r.percentage <= 20.0);
+    let passive_result = writing_analysis::detect_passive_voice(&plain_text).ok();
+    let passive_ok = passive_result.is_none_or(|r| r.percentage <= 20.0);
     let passive_pts = if passive_ok { 2.0 } else { 0.0 };
 
     checks.push(Check {
@@ -108,7 +107,7 @@ pub fn analyze(structure: &ReadmeStructure) -> TextQualityResult {
 
     // ── 4. Sentiment (1 pt bonus for positive tone) ───────────────────────
     let sentiment_result = writing_analysis::analyze_sentiment(&plain_text).ok();
-    let positive_tone = sentiment_result.map_or(false, |r| r.comparative > 0.1);
+    let positive_tone = sentiment_result.is_some_and(|r| r.comparative > 0.1);
     let sentiment_pts = if positive_tone { 1.0 } else { 0.0 };
 
     checks.push(Check {
@@ -121,9 +120,8 @@ pub fn analyze(structure: &ReadmeStructure) -> TextQualityResult {
     score += sentiment_pts;
 
     // ── 5. Sentence Variety (1 pt) ────────────────────────────────────────
-    let variety_result =
-        writing_analysis::analyze_sentence_variety(&plain_text).ok();
-    let has_variety = variety_result.map_or(false, |r| r.structure_variety > 0.4);
+    let variety_result = writing_analysis::analyze_sentence_variety(&plain_text).ok();
+    let has_variety = variety_result.is_some_and(|r| r.structure_variety > 0.4);
     let variety_pts = if has_variety { 1.0 } else { 0.0 };
 
     checks.push(Check {
@@ -233,7 +231,7 @@ fn evaluate_readability(
         (None, None) => None,
     };
 
-    let in_range = avg_grade.map_or(false, |g| (7.0..=10.0).contains(&g));
+    let in_range = avg_grade.is_some_and(|g| (7.0..=10.0).contains(&g));
 
     let conf_value = if confidence == "high" { 1.0 } else { 0.5 };
 

@@ -23,6 +23,22 @@ Analyzes your repository, understands its purpose and tone, then builds a README
 
 Generates a custom SVG logo and header banner that matches your project's identity. Asks you about companion files (LICENSE, CONTRIBUTING.md, etc.) to get your intent right. Presents color palette options when generating visual assets.
 
+## Running on Pi
+
+The bundled Pi extension turns this workflow into native tools, so you do not
+have to shell out and parse JSON:
+
+- **`readme_score`** — runs `rmb score --json`, parses the report, and returns a
+  compact, ranked list of the highest-impact fixes. Call it after every README
+  revision instead of running `rmb score` through bash.
+- **`readme_ask`** — asks the user the companion-file and palette questions
+  below, with options and previews.
+- **`readme_svg`** — generates `assets/logo.svg` and `assets/header.svg` (plus
+  dark-mode variants) from a palette and prints the embed snippet.
+
+On Pi, prefer these tools over `ask_user_question` and hand-written SVG. If the
+extension is not loaded, fall back to the bash commands in each step.
+
 ## The Research Behind This Skill
 
 This skill encodes findings from a comprehensive research project analyzing:
@@ -55,7 +71,7 @@ If the user invoked `/banger-readme --score`, skip to Step 5 (just run the score
 
 ### Step 1 — Ask the user about companion files
 
-Before writing anything, ask the user about their intent for companion files. Use `ask_user_question` with these questions:
+Before writing anything, ask the user about their intent for companion files. On Pi, use the `readme_ask` tool; on Claude Code, use `ask_user_question`. Ask these questions:
 
 **Question 1: License**
 ```
@@ -133,7 +149,7 @@ options:
     preview: "Primary: #475569 | Accent: #4338CA | Dark: #0F172A | Light: #F8FAFC"
 ```
 
-**Then generate the SVG files:**
+**Then generate the SVG files** (on Pi, call `readme_svg` with the chosen palette and icon):
 
 Create two files in an `assets/` directory:
 
@@ -237,17 +253,19 @@ Create `SECURITY.md` with:
 
 ### Step 5 — Score and iterate
 
-After writing the README and companion files, run the `rmb score` tool to evaluate:
+After writing the README and companion files, score it. On Pi, call the
+`readme_score` tool; it runs the scorer and returns a ranked, token-efficient
+report. Otherwise run:
 
 ```bash
 rmb score . --json
 ```
 
-Parse the JSON output. If the score is **below 80 (A grade)**:
+Parse the report. If the score is **below 80 (A grade)**:
 
 1. Identify the top 3 failed checks by points
 2. Fix each one — add the missing section, improve the visual element, or fix the anti-pattern
-3. Re-run `rmb score . --json`
+3. Score again with `readme_score` (Pi) or `rmb score . --json`
 4. Repeat until score ≥ 80 or no more improvements can be made without user input
 
 If the score is stuck and can't reach 80, explain to the user which remaining gaps require their input (e.g., "We need a demo GIF — could you record one?" or "The project needs a SECURITY.md — would you like me to create one?").
@@ -377,7 +395,8 @@ development setup, guidelines, and how to submit pull requests.
 
 ## Notes
 
-- The `rmb` CLI tool must be installed and available on the PATH. If `rmb score` fails with "command not found", tell the user to install it with `cargo install --git https://github.com/kwhatcher/banger-readme`.
+- The `rmb` CLI tool must be installed and available on the PATH. If it is missing, tell the user to install it with `cargo install banger-readme`. The Pi extension reports a helpful message when `rmb` cannot be found and falls back to `cargo run` inside a banger-readme checkout.
+- The Pi extension lives at `plugin/extensions/banger-readme.ts`. Install it with `rmb install` (copies it to `~/.pi/agent/extensions/banger-readme.ts`) or `pi install ./plugin`.
 - SVG logos should be committed to the repository (typically in `assets/`). They are text files and version-control friendly.
 - The skill assumes the user wants a complete, production-quality README. If they only want specific sections, they should use `/banger-readme --improve` and specify what they need.
 - For projects that already have a strong README, focus on the gaps identified by `rmb score` rather than rewriting from scratch.

@@ -127,12 +127,7 @@ impl ScoredReport {
         if let Some(ref lc) = self.link_check {
             #[cfg(feature = "links")]
             {
-                self.print_category(
-                    "Link Check",
-                    lc.score,
-                    lc.max,
-                    &lc.checks,
-                );
+                self.print_category("Link Check", lc.score, lc.max, &lc.checks);
                 // Print link details
                 if !lc.links.is_empty() {
                     println!("│ Link details:");
@@ -158,12 +153,7 @@ impl ScoredReport {
         if let Some(ref ml) = self.multi_lang {
             #[cfg(feature = "multi-lang")]
             {
-                self.print_category(
-                    "Multi-Language",
-                    ml.score,
-                    ml.max,
-                    &ml.checks,
-                );
+                self.print_category("Multi-Language", ml.score, ml.max, &ml.checks);
                 if !ml.translations.is_empty() {
                     println!("│ Translations found:");
                     for t in &ml.translations {
@@ -525,16 +515,13 @@ fn recommendation_message(name: &str) -> String {
             "Use a logo at least 128×128px for sharp display on HiDPI/Retina screens".into()
         }
         "Banner width (≥1200px)" => {
-            "Use a header banner at least 1200px wide to fill the GitHub README container"
-                .into()
+            "Use a header banner at least 1200px wide to fill the GitHub README container".into()
         }
         "Image format optimized" => {
-            "Optimize images — use SVG for logos, PNG for screenshots, keep files under 1MB"
-                .into()
+            "Optimize images — use SVG for logos, PNG for screenshots, keep files under 1MB".into()
         }
         "Dark/light mode distinctiveness" => {
-            "Your dark and light mode images look identical — adapt colors for each mode"
-                .into()
+            "Your dark and light mode images look identical — adapt colors for each mode".into()
         }
         "No placeholder images" => {
             "Replace placeholder images with real screenshots or project graphics".into()
@@ -549,12 +536,10 @@ fn recommendation_message(name: &str) -> String {
             "Fix broken anchor links — headings may have been renamed or removed".into()
         }
         "Translation readability" => {
-            "Ensure translated READMEs maintain accessible reading levels for their audience"
-                .into()
+            "Ensure translated READMEs maintain accessible reading levels for their audience".into()
         }
         "Translation completeness" => {
-            "Keep translations in sync — update non-English READMEs when sections change"
-                .into()
+            "Keep translations in sync — update non-English READMEs when sections change".into()
         }
         _ => "Review and improve this aspect of your README".into(),
     }

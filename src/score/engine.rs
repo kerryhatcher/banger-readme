@@ -57,7 +57,13 @@ pub fn find_readme(dir: &Path) -> Option<std::path::PathBuf> {
 }
 
 /// Run the full scoring pipeline against a README.
-pub fn score_readme(raw: &str, repo_dir: Option<&Path>, deep: bool, links: bool, multi_lang: bool) -> ScoredReport {
+pub fn score_readme(
+    raw: &str,
+    repo_dir: Option<&Path>,
+    deep: bool,
+    links: bool,
+    multi_lang: bool,
+) -> ScoredReport {
     let structure = content::parse_structure(raw);
 
     let content_result = content::analyze(&structure);
@@ -111,9 +117,12 @@ pub fn score_readme(raw: &str, repo_dir: Option<&Path>, deep: bool, links: bool,
     };
 
     #[allow(unused_mut)]
-    let mut raw_score =
-        content_result.score + visual_result.score + hygiene_result.score + funnel_result.score
-            + text_quality_result.score + image_heuristics_result.score;
+    let mut raw_score = content_result.score
+        + visual_result.score
+        + hygiene_result.score
+        + funnel_result.score
+        + text_quality_result.score
+        + image_heuristics_result.score;
 
     #[cfg(feature = "deep")]
     if let Some(ref r) = image_similarity_result {
