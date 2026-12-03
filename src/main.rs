@@ -42,7 +42,15 @@ enum Commands {
     },
 
     /// Run the banger-readme MCP server over stdio (for Antigravity and other MCP clients).
-    Mcp,
+    Mcp {
+        /// Optional workspace root to confine local file and directory scoring.
+        #[arg(long)]
+        root: Option<std::path::PathBuf>,
+
+        /// Allow fetching remote http(s) README URLs over MCP (disabled by default).
+        #[arg(long)]
+        allow_remote: bool,
+    },
 
     /// Score a README against best-practice criteria.
     Score {
@@ -94,8 +102,9 @@ fn main() -> Result<()> {
         } => {
             cmd_install(pi_only, claude_only, antigravity_only)?;
         }
-        Commands::Mcp => {
-            mcp::run_stdio_server()?;
+        Commands::Mcp { root, allow_remote } => {
+            let config = mcp::McpConfig::resolve(root, allow_remote)?;
+            mcp::run_stdio_server(config)?;
         }
         Commands::Score {
             target,
@@ -107,9 +116,16 @@ fn main() -> Result<()> {
             links,
             multi_lang,
         } => {
-            cmd_score(
-                &target, json, check, threshold, no_hygiene, deep, links, multi_lang,
-            )?;
+            cmd_score(&ScoreArgs {
+                target,
+                json,
+                check,
+                threshold,
+                no_hygiene,
+                deep,
+                links,
+                multi_lang,
+            })?;
         }
     }
 
@@ -166,8 +182,8 @@ fn cmd_install(pi_only: bool, claude_only: bool, antigravity_only: bool) -> Resu
     Ok(())
 }
 
-fn cmd_score(
-    target: &str,
+struct ScoreArgs {
+    target: String,
     json: bool,
     check: bool,
     threshold: u32,
@@ -175,8 +191,12 @@ fn cmd_score(
     deep: bool,
     links: bool,
     multi_lang: bool,
-) -> Result<()> {
+}
+
+fn cmd_score(args: &ScoreArgs) -> Result<()> {
     use std::path::Path;
+
+    let target = args.target.as_str();
 
     // Resolve target: URL, file, or directory
     let (raw, repo_dir) = if target.starts_with("http://") || target.starts_with("https://") {
@@ -194,7 +214,7 @@ fn cmd_score(
                         readme_path.display().to_string().dimmed()
                     );
                     let body = std::fs::read_to_string(&readme_path)?;
-                    let repo_dir = if no_hygiene { None } else { Some(path) };
+                    let repo_dir = if args.no_hygiene { None } else { Some(path) };
                     (body, repo_dir)
                 }
                 None => {
@@ -203,7 +223,7 @@ fn cmd_score(
             }
         } else if path.is_file() {
             let body = std::fs::read_to_string(path)?;
-            let repo_dir = if no_hygiene { None } else { path.parent() };
+            let repo_dir = if args.no_hygiene { None } else { path.parent() };
             (body, repo_dir)
         } else {
             anyhow::bail!("Target not found: {target}");
@@ -211,15 +231,15 @@ fn cmd_score(
     };
 
     let report =
-        score::engine::score_readme(&raw, repo_dir.map(|p| p as &Path), deep, links, multi_lang);
+        score::engine::score_readme(&raw, repo_dir, args.deep, args.links, args.multi_lang);
 
-    if json {
+    if args.json {
         report.print_json();
     } else {
         report.print_terminal();
     }
 
-    if check && (report.score as u32) < threshold {
+    if args.check && (report.score as u32) < args.threshold {
         std::process::exit(1);
     }
 

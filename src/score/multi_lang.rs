@@ -107,8 +107,12 @@ pub fn analyze(structure: &ReadmeStructure, repo_dir: Option<&Path>) -> MultiLan
         }
 
         // Update translation status
-        if let Some(t) = translations.iter_mut().find(|t| t.path == path.display().to_string()) {
-            t.sections_match = primary_sections == 0 || trans_sections as f64 / primary_sections as f64 >= 0.8;
+        if let Some(t) = translations
+            .iter_mut()
+            .find(|t| t.path == path.display().to_string())
+        {
+            t.sections_match =
+                primary_sections == 0 || trans_sections as f64 / primary_sections as f64 >= 0.8;
         }
     }
 

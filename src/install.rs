@@ -96,15 +96,36 @@ fn has_antigravity_manifest(dir: &Path) -> bool {
         || dir.join(".gemini-plugin").join("plugin.json").exists()
 }
 
-/// Install an Antigravity plugin by copying the plugin directory to
-/// `~/.gemini/config/plugins/<name>/`.
+fn validate_plugin_dir_name(name: &str) -> Result<()> {
+    use std::path::Component;
+
+    let mut comps = Path::new(name).components();
+    match (comps.next(), comps.next()) {
+        (Some(Component::Normal(seg)), None)
+            if !seg.is_empty() && !name.contains('/') && !name.contains('\\') =>
+        {
+            Ok(())
+        }
+        _ => anyhow::bail!(
+            "Invalid plugin name '{name}': must be a single path segment without separators or traversal"
+        ),
+    }
+}
+
+/// Install an Antigravity plugin by staging a full copy inside
+/// `~/.gemini/config/plugins/` and swapping it into `<name>/` with rollback on failure.
 pub(crate) fn install_antigravity_plugin(
     dir: &Path,
     name: &str,
     paths: &InstallPaths,
 ) -> Result<()> {
-    let dest = paths.antigravity_plugins.join(name);
+    validate_plugin_dir_name(name)?;
+    fs::create_dir_all(&paths.antigravity_plugins).context(format!(
+        "Failed to create Antigravity plugins directory: {}",
+        paths.antigravity_plugins.display()
+    ))?;
 
+    let dest = paths.antigravity_plugins.join(name);
     println!(
         "{} Installing Antigravity plugin '{}' to {}",
         "→".cyan().bold(),
@@ -112,21 +133,40 @@ pub(crate) fn install_antigravity_plugin(
         dest.display().to_string().dimmed()
     );
 
-    if dest.exists() {
+    let staging = tempfile::Builder::new()
+        .prefix(&format!(".{name}.staging-"))
+        .tempdir_in(&paths.antigravity_plugins)
+        .context("Failed to create staging directory for Antigravity plugin")?;
+    let staged_plugin = staging.path().join(name);
+    copy_dir_recursive(dir, &staged_plugin).context(format!(
+        "Failed to stage Antigravity plugin copy at {}",
+        staged_plugin.display()
+    ))?;
+
+    let backup = if dest.exists() {
         println!(
             "  {} Existing installation found, replacing...",
             "⚠".yellow()
         );
-        fs::remove_dir_all(&dest).context(format!(
-            "Failed to remove existing Antigravity plugin at {}",
+        let backup_path = staging.path().join(format!("{name}.backup"));
+        fs::rename(&dest, &backup_path).context(format!(
+            "Failed to move existing Antigravity plugin aside at {}",
             dest.display()
         ))?;
-    }
+        Some(backup_path)
+    } else {
+        None
+    };
 
-    copy_dir_recursive(dir, &dest).context(format!(
-        "Failed to copy Antigravity plugin to {}",
-        dest.display()
-    ))?;
+    if let Err(err) = fs::rename(&staged_plugin, &dest) {
+        if let Some(backup_path) = backup {
+            let _ = fs::rename(&backup_path, &dest);
+        }
+        return Err(err).context(format!(
+            "Failed to activate staged Antigravity plugin at {}",
+            dest.display()
+        ));
+    }
 
     println!(
         "  {} Antigravity plugin '{}' installed successfully",
@@ -426,8 +466,20 @@ fn install_open_plugin(
     }
 
     // Install as native Antigravity plugin
-    if targets.antigravity && has_antigravity_manifest(dir) {
-        install_antigravity_plugin(dir, &meta.name, paths)?;
+    if targets.antigravity {
+        if has_antigravity_manifest(dir) {
+            install_antigravity_plugin(dir, &meta.name, paths)?;
+        } else if !targets.pi && !targets.claude {
+            anyhow::bail!(
+                "Antigravity plugin manifest not found in {} (expected plugin.json or .antigravity-plugin/plugin.json)",
+                dir.display()
+            );
+        } else {
+            println!(
+                "  {} Skipping Antigravity plugin (no Antigravity manifest found)",
+                "⚠".yellow()
+            );
+        }
     }
 
     println!(
@@ -508,6 +560,16 @@ mod tests {
         );
     }
 
+    fn test_paths(home: &Path) -> InstallPaths {
+        InstallPaths {
+            pi_skills: home.join(".pi/agent/skills"),
+            claude_plugins_cache: home.join(".claude/plugins/cache"),
+            claude_installed_json: home.join(".claude/plugins/installed_plugins.json"),
+            claude_skills: home.join(".claude/skills"),
+            antigravity_plugins: home.join(".gemini/config/plugins"),
+        }
+    }
+
     #[test]
     fn antigravity_only_installs_only_antigravity_plugin() {
         let src = TempDir::new().unwrap();
@@ -529,13 +591,7 @@ mod tests {
         )
         .unwrap();
 
-        let paths = InstallPaths {
-            pi_skills: home.path().join(".pi/agent/skills"),
-            claude_plugins_cache: home.path().join(".claude/plugins/cache"),
-            claude_installed_json: home.path().join(".claude/plugins/installed_plugins.json"),
-            claude_skills: home.path().join(".claude/skills"),
-            antigravity_plugins: home.path().join(".gemini/config/plugins"),
-        };
+        let paths = test_paths(home.path());
 
         let plugin = PluginType::OpenPlugin(OpenPluginMeta {
             name: "banger-readme".to_string(),
@@ -561,5 +617,33 @@ mod tests {
             .exists());
         assert!(!paths.pi_skills.exists());
         assert!(!paths.claude_plugins_cache.exists());
+
+        // Re-installing replaces existing installation cleanly via staging swap
+        fs::write(
+            src.path().join(".antigravity-plugin").join("plugin.json"),
+            r#"{"name":"banger-readme","version":"0.8.1"}"#,
+        )
+        .unwrap();
+        install_from_dir(src.path(), &plugin, &paths, targets, None, None).unwrap();
+        let updated = fs::read_to_string(
+            paths
+                .antigravity_plugins
+                .join("banger-readme")
+                .join(".antigravity-plugin")
+                .join("plugin.json"),
+        )
+        .unwrap();
+        assert!(updated.contains("0.8.1"));
+    }
+
+    #[test]
+    fn antigravity_install_rejects_traversal_name() {
+        let src = TempDir::new().unwrap();
+        let home = TempDir::new().unwrap();
+        let paths = test_paths(home.path());
+
+        assert!(install_antigravity_plugin(src.path(), "../escape", &paths).is_err());
+        assert!(install_antigravity_plugin(src.path(), "a/b", &paths).is_err());
+        assert!(install_antigravity_plugin(src.path(), "", &paths).is_err());
     }
 }

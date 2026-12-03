@@ -27,12 +27,14 @@ Copy-pasteable building blocks tuned to pass `rmb` checks cleanly. Replace place
 ## One-Liner (Plain Single-Line Markdown, 30–400 chars)
 
 ```markdown
-**ProjectName** is a fast [tool/library] that [clear value] for [audience].
+ProjectName is a fast [tool/library] that [clear value] for [audience].
 ```
+
+Note: Do not begin the line with `*` (including `**ProjectName**`), `#`, `[`, `!`, `<`, or `-`, because `rmb`'s one-liner parser skips lines starting with those characters.
 
 ## Recommended Section Order (Cognitive Funnel)
 
-```markdown
+````markdown
 ## ✨ Features
 
 - **⚡ Fast** — concise, measurable benefit.
@@ -113,7 +115,7 @@ MIT — see [LICENSE](LICENSE) for details.
 ## 🙏 Acknowledgements
 
 Credit key inspirations, research, and contributors.
-```
+````
 
 ## SVG Dimension Starters
 

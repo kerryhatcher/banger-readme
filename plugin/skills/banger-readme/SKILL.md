@@ -26,7 +26,7 @@ Author and polish GitHub READMEs that score **A (80+)** or **A+ (90+)** on `rmb`
    - `score_readme` — score a local directory, README file, or raw URL (includes repository hygiene & local image checks).
    - `score_draft` — score raw Markdown in memory before overwriting `README.md` (pass `repo_dir` to include local hygiene & image checks).
    - `get_rubric` — inspect live categories, check weights, anti-pattern penalties, and compiled optional features (`deep`, `links`, `multi_lang`).
-2. **CLI fallback** when MCP is unavailable: run [run-rmb.sh](./scripts/run-rmb.sh) (e.g. `./scripts/run-rmb.sh score . --json`) or `rmb score . --json`. If `rmb` is not installed, tell the user to install it with `cargo install banger-readme`.
+2. **CLI fallback** when MCP is unavailable: run `rmb score . --json` directly, or invoke [run-rmb.sh](./scripts/run-rmb.sh) by its path relative to this installed `SKILL.md` while keeping the target repository as your working directory (e.g. `"<skill-dir>/scripts/run-rmb.sh" score . --json`). If `rmb` is not installed, tell the user to install it with `cargo install banger-readme`.
 3. **Subagent audit**: For large repositories or pre/post verification without cluttering context, you may delegate a read-only audit to the bundled `readme-auditor` subagent.
 
 ## Workflow
