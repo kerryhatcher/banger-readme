@@ -4,6 +4,8 @@ use std::path::PathBuf;
 pub struct InstallPaths {
     /// Pi skills directory: ~/.pi/agent/skills/
     pub pi_skills: PathBuf,
+    /// Pi extensions directory: ~/.pi/agent/extensions/
+    pub pi_extensions: PathBuf,
     /// Claude Code plugins cache: ~/.claude/plugins/cache/
     pub claude_plugins_cache: PathBuf,
     /// Claude Code installed plugins registry: ~/.claude/plugins/installed_plugins.json
@@ -17,9 +19,11 @@ pub struct InstallPaths {
 impl InstallPaths {
     pub fn detect() -> Self {
         let home = dirs::home_dir().expect("Could not determine home directory");
+        let agent = home.join(".pi").join("agent");
 
         Self {
-            pi_skills: home.join(".pi").join("agent").join("skills"),
+            pi_skills: agent.join("skills"),
+            pi_extensions: agent.join("extensions"),
             claude_plugins_cache: home.join(".claude").join("plugins").join("cache"),
             claude_installed_json: home
                 .join(".claude")

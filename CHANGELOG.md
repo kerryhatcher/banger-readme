@@ -6,6 +6,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Pi extension (`plugin/extensions/banger-readme.ts`) with native `readme_score`,
+  `readme_ask`, and `readme_svg` tools, a `/banger-readme` command, and bundled
+  skill discovery.
+- `rmb install` now also installs the Pi extension to
+  `~/.pi/agent/extensions/` and honors `--pi-only` / `--claude-only` for every
+  plugin type.
+- Root Pi package manifest so `pi install git:github.com/kerryhatcher/banger-readme`
+  works without cloning.
+
 ## [0.3.0] - 2026-07-22
 
 ### Changed

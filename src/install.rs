@@ -54,6 +54,17 @@ pub fn install_from_dir(
     git_url: Option<&str>,
     commit_sha: Option<&str>,
 ) -> Result<()> {
+    // Any Pi extension bundled alongside the skill (plugin/extensions/) is
+    // installed for every plugin type that targets Pi.
+    if targets.pi {
+        let extensions_dir = dir.join("extensions");
+        if extensions_dir.is_dir() {
+            install_pi_extensions(&extensions_dir, paths)?;
+        }
+    } else {
+        println!("{} Skipping Pi resources (not selected)", "⚠".yellow());
+    }
+
     match plugin {
         PluginType::PiSkill(meta) => {
             if targets.pi {
@@ -173,6 +184,53 @@ pub(crate) fn install_antigravity_plugin(
         "✓".green().bold(),
         name.green()
     );
+
+    Ok(())
+}
+
+/// Install Pi extensions (TypeScript/JavaScript files) into
+/// ~/.pi/agent/extensions/ so Pi auto-discovers them on the next start.
+fn install_pi_extensions(dir: &Path, paths: &InstallPaths) -> Result<()> {
+    const EXTENSIONS: [&str; 3] = ["ts", "js", "mjs"];
+
+    fs::create_dir_all(&paths.pi_extensions).context("Failed to create Pi extensions directory")?;
+
+    for entry in fs::read_dir(dir).context("Failed to read extensions directory")? {
+        let entry = entry?;
+        let source = entry.path();
+        if !source.is_file() {
+            continue;
+        }
+
+        let extension = source
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default();
+        if !EXTENSIONS.contains(&extension) {
+            continue;
+        }
+
+        let file_name = source
+            .file_name()
+            .context("Extension file is missing a name")?;
+        let dest = paths.pi_extensions.join(file_name);
+
+        println!(
+            "{} Installing Pi extension '{}' to {}",
+            "→".cyan().bold(),
+            file_name.to_string_lossy().green(),
+            dest.display().to_string().dimmed()
+        );
+
+        fs::copy(&source, &dest)
+            .context(format!("Failed to copy extension to {}", dest.display()))?;
+
+        println!(
+            "  {} Pi extension '{}' installed successfully",
+            "✓".green().bold(),
+            file_name.to_string_lossy().green()
+        );
+    }
 
     Ok(())
 }
@@ -522,7 +580,18 @@ fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use crate::plugin::{OpenPluginMeta, PiSkillMeta};
-    use tempfile::TempDir;
+    use tempfile::tempdir;
+
+    fn test_paths(root: &Path) -> InstallPaths {
+        InstallPaths {
+            pi_skills: root.join("pi/skills"),
+            pi_extensions: root.join("pi/extensions"),
+            claude_plugins_cache: root.join("claude/plugins/cache"),
+            claude_installed_json: root.join("claude/plugins/installed_plugins.json"),
+            claude_skills: root.join("claude/skills"),
+            antigravity_plugins: root.join("gemini/config/plugins"),
+        }
+    }
 
     #[test]
     fn install_targets_from_flags() {
@@ -560,20 +629,10 @@ mod tests {
         );
     }
 
-    fn test_paths(home: &Path) -> InstallPaths {
-        InstallPaths {
-            pi_skills: home.join(".pi/agent/skills"),
-            claude_plugins_cache: home.join(".claude/plugins/cache"),
-            claude_installed_json: home.join(".claude/plugins/installed_plugins.json"),
-            claude_skills: home.join(".claude/skills"),
-            antigravity_plugins: home.join(".gemini/config/plugins"),
-        }
-    }
-
     #[test]
     fn antigravity_only_installs_only_antigravity_plugin() {
-        let src = TempDir::new().unwrap();
-        let home = TempDir::new().unwrap();
+        let src = tempdir().unwrap();
+        let home = tempdir().unwrap();
 
         fs::create_dir_all(src.path().join(".antigravity-plugin")).unwrap();
         fs::write(
@@ -638,12 +697,116 @@ mod tests {
 
     #[test]
     fn antigravity_install_rejects_traversal_name() {
-        let src = TempDir::new().unwrap();
-        let home = TempDir::new().unwrap();
+        let src = tempdir().unwrap();
+        let home = tempdir().unwrap();
         let paths = test_paths(home.path());
 
         assert!(install_antigravity_plugin(src.path(), "../escape", &paths).is_err());
         assert!(install_antigravity_plugin(src.path(), "a/b", &paths).is_err());
         assert!(install_antigravity_plugin(src.path(), "", &paths).is_err());
+    }
+
+    #[test]
+    fn installs_pi_extension_files_and_skips_others() {
+        let root = tempdir().unwrap();
+        let src = root.path().join("plugin/extensions");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("banger-readme.ts"), "export default () => {};").unwrap();
+        fs::write(src.join("notes.txt"), "ignore me").unwrap();
+
+        let paths = test_paths(root.path());
+        install_pi_extensions(&src, &paths).unwrap();
+
+        assert!(paths.pi_extensions.join("banger-readme.ts").exists());
+        assert!(!paths.pi_extensions.join("notes.txt").exists());
+    }
+
+    #[test]
+    fn install_from_dir_respects_pi_gate() {
+        let root = tempdir().unwrap();
+        let plugin = root.path().join("plugin");
+        fs::create_dir_all(plugin.join("extensions")).unwrap();
+        fs::write(
+            plugin.join("extensions/banger-readme.ts"),
+            "export default () => {};",
+        )
+        .unwrap();
+
+        let paths = test_paths(root.path());
+        let meta = PiSkillMeta {
+            name: "banger-readme".to_string(),
+            description: "test".to_string(),
+        };
+        let targets = InstallTargets {
+            pi: false,
+            claude: false,
+            antigravity: false,
+        };
+
+        install_from_dir(
+            &plugin,
+            &PluginType::PiSkill(meta),
+            &paths,
+            targets,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(!paths.pi_extensions.exists());
+    }
+
+    #[test]
+    fn install_from_dir_installs_bundled_extension() {
+        let root = tempdir().unwrap();
+        let plugin = root.path().join("plugin");
+        fs::create_dir_all(plugin.join("extensions")).unwrap();
+        fs::write(plugin.join("SKILL.md"), "# skill").unwrap();
+        fs::write(
+            plugin.join("extensions/banger-readme.ts"),
+            "export default () => {};",
+        )
+        .unwrap();
+
+        let paths = test_paths(root.path());
+        let meta = PiSkillMeta {
+            name: "banger-readme".to_string(),
+            description: "test".to_string(),
+        };
+        let targets = InstallTargets::from_flags(true, false, false);
+
+        install_from_dir(
+            &plugin,
+            &PluginType::PiSkill(meta),
+            &paths,
+            targets,
+            None,
+            None,
+        )
+        .unwrap();
+
+        assert!(paths.pi_extensions.join("banger-readme.ts").exists());
+        assert!(paths.pi_skills.join("banger-readme/SKILL.md").exists());
+    }
+
+    #[test]
+    fn install_pi_skill_replaces_existing_directory() {
+        let root = tempdir().unwrap();
+        let skill_dir = root.path().join("plugin/skills/banger-readme");
+        fs::create_dir_all(&skill_dir).unwrap();
+        fs::write(skill_dir.join("SKILL.md"), "# skill").unwrap();
+
+        let paths = test_paths(root.path());
+        fs::create_dir_all(paths.pi_skills.join("banger-readme")).unwrap();
+        fs::write(paths.pi_skills.join("banger-readme/stale.md"), "old").unwrap();
+
+        let meta = PiSkillMeta {
+            name: "banger-readme".to_string(),
+            description: "test".to_string(),
+        };
+        install_pi_skill(&skill_dir, &meta, &paths).unwrap();
+
+        let installed = paths.pi_skills.join("banger-readme");
+        assert!(installed.join("SKILL.md").exists());
+        assert!(!installed.join("stale.md").exists());
     }
 }

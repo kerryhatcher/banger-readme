@@ -107,7 +107,7 @@ It fetches the bundled `banger-readme` plugin from GitHub and installs it to:
 | Target | Location |
 |---|---|
 | Google Antigravity | `~/.gemini/config/plugins/banger-readme/` |
-| Pi coding harness | `~/.pi/agent/skills/banger-readme/` |
+| Pi coding harness | `~/.pi/agent/skills/banger-readme/` and `~/.pi/agent/extensions/banger-readme.ts` |
 | Claude Code | `~/.claude/plugins/cache/` (skills symlinked into `~/.claude/skills/`) |
 
 The Antigravity plugin bundles:
@@ -118,6 +118,45 @@ The Antigravity plugin bundles:
 - **Rules (`rules/AGENTS.md`)** — Lightweight README guardrails applied when editing `README.md`
 
 Re-running `rmb install` replaces the existing installation, so it doubles as an update command.
+
+### Codex plugin
+
+The repository also includes a Codex plugin with a README writing, review, and
+scoring skill. From a clone of this repository, register its marketplace and
+install the plugin:
+
+```bash
+codex plugin marketplace add .
+codex plugin add banger-readme@banger-readme
+```
+
+Restart or open a new Codex session after installation, then ask Codex to review,
+score, or improve a README. The plugin uses `rmb` when available; install the CLI
+separately using the instructions below. To use a Git marketplace instead of a
+local clone, pass `kerryhatcher/banger-readme` to `codex plugin marketplace add`
+after the marketplace has been published to that repository.
+
+### Pi extension
+
+On Pi, the bundled extension adds native tools on top of the skill:
+
+| Tool | What it does |
+|---|---|
+| `readme_score` | Runs `rmb score --json`, parses the report, and returns a compact, ranked list of the highest-impact fixes |
+| `readme_ask` | Asks the README setup questions (license, contributing, code of conduct, security, palette) with options and previews |
+| `readme_svg` | Generates `assets/logo.svg` and `assets/header.svg` (with dark-mode variants) and prints the markdown embed snippet |
+
+It also registers a `/banger-readme` command and discovers the bundled skill via `resources_discover`. Load it directly with:
+
+```bash
+pi -e ./plugin/extensions/banger-readme.ts
+```
+
+or install the package without cloning the repository:
+
+```bash
+pi install git:github.com/kerryhatcher/banger-readme
+```
 
 ## 📖 Usage
 

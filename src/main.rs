@@ -22,7 +22,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Bootstrap the rmb plugin/skill into your coding agents (Pi, Claude Code, and Antigravity).
+    /// Bootstrap the rmb plugin/skill (and Pi extension) into your coding agents (Pi, Claude Code, and Antigravity).
     ///
     /// Fetches the bundled banger-readme plugin and installs it so your agents
     /// can use rmb's README skill, rules, auditor subagent, and MCP server.

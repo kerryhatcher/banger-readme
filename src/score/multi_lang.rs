@@ -59,7 +59,7 @@ pub fn analyze(structure: &ReadmeStructure, repo_dir: Option<&Path>) -> MultiLan
         };
 
         let grade = check_readability(&content, lang_code);
-        let in_range = grade.map_or(false, |g| (7.0..=12.0).contains(&g));
+        let in_range = grade.is_some_and(|g| (7.0..=12.0).contains(&g));
 
         translations.push(TranslationStatus {
             path: path.display().to_string(),

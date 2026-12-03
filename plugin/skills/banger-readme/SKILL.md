@@ -29,6 +29,14 @@ Author and polish GitHub READMEs that score **A (80+)** or **A+ (90+)** on `rmb`
 2. **CLI fallback** when MCP is unavailable: run `rmb score . --json` directly, or invoke [run-rmb.sh](./scripts/run-rmb.sh) by its path relative to this installed `SKILL.md` while keeping the target repository as your working directory (e.g. `"<skill-dir>/scripts/run-rmb.sh" score . --json`). If `rmb` is not installed, tell the user to install it with `cargo install banger-readme`.
 3. **Subagent audit**: For large repositories or pre/post verification without cluttering context, you may delegate a read-only audit to the bundled `readme-auditor` subagent.
 
+## Running on Pi
+
+When the bundled Pi extension (`plugin/extensions/banger-readme.ts`) is loaded, prefer its native tools over shelling out or writing SVGs by hand:
+
+- **`readme_score`** — runs `rmb score --json` and returns a compact, ranked fix list.
+- **`readme_ask`** — asks the companion-file and palette setup questions with options and previews.
+- **`readme_svg`** — generates `assets/logo.svg` and `assets/header.svg` (plus dark-mode variants) and prints the embed snippet.
+
 ## Workflow
 
 ### Step 0 — Inspect the Repository & Baseline Score
@@ -66,7 +74,7 @@ Create clean, responsive SVGs in `assets/`:
    - **Critical for `rmb` Image Heuristics**: Set `viewBox="0 0 1200 300"` (width must be **at least `1200`**).
    - Reference both variants with `<picture>` (`prefers-color-scheme: dark`) or GitHub `#gh-dark-mode-only` / `#gh-light-mode-only` fragments, and make their palettes genuinely distinct so `--deep` distinctiveness checks pass.
 
-Consult [templates.md](./references/templates.md) for ready-to-use SVG and `<picture>` snippets.
+Consult [templates.md](./references/templates.md) for ready-to-use SVG and `<picture>` snippets (on Pi, call `readme_svg` with the chosen palette and icon).
 
 ### Step 3 — Draft or Refine `README.md`
 

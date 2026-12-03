@@ -24,3 +24,8 @@ target
 # Added by cargo
 
 /target
+lcov.info
+
+# Node/Pi package installs
+node_modules/
+package-lock.json
